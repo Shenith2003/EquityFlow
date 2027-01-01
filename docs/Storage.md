@@ -1,6 +1,8 @@
 # Data, privacy and recovery
 
-## Where your records live
+This page covers **Local mode**. For Drive sign-in, in-memory storage, device switching, migration and encrypted cloud archives see [Google setup and recovery](GoogleSetup.md). Keep portable backups outside the install folder.
+
+## Where local records live
 
 The default folder is `%LOCALAPPDATA%\EquityFlow`. **Backup & restore** shows the database currently in use. The app creates `equityflow.db` and a companion `.key` file. The database is encrypted by default with [SQLite3 Multiple Ciphers](https://utelle.github.io/SQLite3MultipleCiphers/). Windows [DPAPI](https://learn.microsoft.com/en-us/dotnet/api/system.security.cryptography.protecteddata) protects a random 32-byte database secret for the current Windows user. The default cipher in the bundled provider is ChaCha20-Poly1305. A PIN is optional. Treat the entire folder, recovery files and any exported reports as private.
 

@@ -14,14 +14,14 @@ The first command publishes the standalone executable, generates notices and pac
 ## Isolated lifecycle test
 
 ```powershell
-rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File tools/TestInstallerLifecycle.ps1
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File tools/TestInstallerLifecycle.ps1 -PreviousPayload artifacts/wizard/baseline-1.1
 ```
 
-This command performs real per-user installation, major upgrade and removal of a temporary test product. The script reads the production WiX recipe, then generates a new upgrade family, component GUID, product codes, registry key, program folder and Start menu shortcut for the test. Windows Installer opens each compiled package and verifies its identity before installation. The fixture uses a snapshot of the published executable and notices. Its synthetic guide changes between package versions 1.0.0 and 1.1.0. Both packages use the same executable. The test checks installer behavior separately from changes to application logic.
+This command installs, upgrades, repairs and uninstalls a temporary per-user product. Supply a directory with the original 1.1.0 executable and notices as the previous payload, and publish 1.2.0 to the usual output directory first. Omitting the previous directory reuses the current executable in both fixtures and tests only installer behavior. The script reads the production WiX recipe, then generates a new upgrade family, component GUID, product codes, registry key, program folder and Start menu shortcut. Windows Installer verifies the compiled package identity before installation.
 
 The script checks registration, shortcut target and the three installed file hashes. It creates a synthetic data marker in the fixture's own LocalAppData folder, verifies its contents after upgrade and uninstall, then removes only that marker and its empty test directory. No personal database is opened. The installed fixture executable is never launched because doing so could open the default user profile. Test UI behavior separately using `rtk proxy artifacts/win-x64/EquityFlow.exe --smoke`.
 
-The temporary MSI files, logs and result receipt stay under `artifacts/isolated/<run-id>`. Keep these local. The log may include machine paths. If a run is interrupted, identify the exact **EquityFlow-Check-** name with that run ID before removing that test entry in Windows Installed apps. The test never targets an existing EquityFlow installation.
+The temporary MSI files, logs and result receipt stay under `artifacts/wizard/<run-id>`. Keep these local. The log may include machine paths. If a run is interrupted, identify the exact **EquityFlow-Check-** name with that run ID before removing that test entry in Windows Installed apps. The test never targets an existing EquityFlow installation.
 
 The isolated lifecycle test passed on the Windows 11 x64 host (build 26300). The shortcut, package registration, payload hashes, upgrade, uninstall and synthetic data checks all passed. To shorten repeated builds the test uses uncompressed cabinets. The release MSI uses medium compression and is separately checked by administrative extraction. Windows 10 remains untested on this host.
 

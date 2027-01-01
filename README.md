@@ -1,22 +1,64 @@
-# EquityFlow
+<p align="center">
+  <img src="docs/images/wordmark.svg" width="100%" alt="EquityFlow • CSE Portfolio Manager">
+</p>
 
-EquityFlow is a local-first Windows x64 application for tracking Colombo Stock Exchange investments in LKR. It uses a decimal financial journal, an encrypted per-user SQLite database and a WPF interface with English and Sinhala labels. Manual portfolio tracking works offline. No trading credentials or broker execution API are involved.
+<p align="center">
+  <strong>A Windows portfolio ledger for investors on the Colombo Stock Exchange</strong><br>
+  LKR by default &nbsp;·&nbsp; English and සිංහල &nbsp;·&nbsp; Local storage or encrypted Google Drive
+</p>
+
+<p align="center">
+  <a href="https://github.com/Shenith2003/EquityFlow/releases/latest/download/EquityFlow-Setup-x64.msi"><b>Download for Windows x64</b></a>
+  &nbsp; · &nbsp; <a href="https://github.com/Shenith2003/EquityFlow/releases/latest">Release notes &amp; checksums</a>
+  &nbsp; · &nbsp; <a href="docs/UserGuide.md">User guide</a>
+  &nbsp; · &nbsp; <a href="docs/GoogleSetup.md">Google setup</a>
+</p>
+
+![Dark dashboard showing portfolio equity, market value, available cash and investment performance](docs/images/dashboard.png)
+
+*All screenshots use synthetic data. EquityFlow records your trades and calculates balances. It cannot place orders.*
 
 ## Get started
 
-Use the Windows installer in `artifacts/EquityFlow-Setup-x64.msi` or launch `artifacts/win-x64/EquityFlow.exe` directly from the local build. Binary outputs are excluded from source control. The application starts with empty **Personal** and **Primary account** profiles. Before adding records, rename the profiles or create new ones. Use **Import & export** to review existing records, **Cash & funds** for funding, and **New trade** for manual executions. A broker fee schedule is optional when entering historical charges.
+1. Download the installer from [Releases](https://github.com/Shenith2003/EquityFlow/releases). Check the SHA-256 value and select the program folder in Setup. The current Windows build is unsigned.
+2. Choose a book. **Local mode** works offline. **Google Drive** needs a dedicated [OAuth desktop client](docs/GoogleSetup.md), your Google account and your own passphrase. The installer contains no shared tokens or client credentials. Existing local books stay in place until you decide to migrate.
+3. Select a portfolio and broker. Press **Ctrl I** to review Stock Overview, a broker statement or a price file. You can also start with a deposit under **Cash & funds** and record trades with **Ctrl N**.
+4. Check holdings against your broker, add dated prices and create a backup before making historical corrections.
 
-[Installation](docs/Installation.md) · [User guide](docs/UserGuide.md) · [Excel migration](docs/Migration.md) · [Backup and recovery](docs/Storage.md)
+**සිංහලෙන් ආරම්භ කරන්න** &nbsp; [පරිශීලක මාර්ගෝපදේශය](docs/UserGuide.md) · [Excel ගොනු ආනයනය](docs/Migration.md) · [උපස්ථ හා ප්‍රතිසාධනය](docs/Storage.md)
 
-## What the application does
+## Inside the app
 
-- Replays dated executions, reservations, settlements, transfers, dividends and confirmed corporate actions. Corrections have audit history.
-- Tracks separate broker accounts, portfolios and paper portfolios. Weighted average is the default. A FIFO switch requires an explicit preview.
-- Handles dated prices, holdings, portfolio history, returns, concentration, XIRR, TWR, drawdown and 15 calculators. Missing quotations and incomplete results are indicated.
-- Provides company profiles and research, watchlists, goals, alerts, a journal, a local summary assistant and optional reviewed model requests.
-- Imports source workbooks, CSV, supported contract notes, PDFs and optional OCR. Exports reports to Excel, PDF, CSV, print and a separate MoneyFlow exchange file.
+| Review a statement in Sinhala | Explore a sale before posting |
+|:---:|:---:|
+| [![Sinhala import and export screen](docs/images/import-sinhala.png)](docs/images/import-sinhala.png) | [![Profit target calculator with a hypothetical holding](docs/images/calculators.png)](docs/images/calculators.png) |
+| Map columns, check duplicate rows and reconcile cash. | Choose from 15 calculators and enter actual fees. |
 
-[Architecture](docs/Architecture.md) · [Calculation policy](docs/Calculations.md) · [Provider and MoneyFlow contracts](docs/Integrations.md) · [Assistant and document review](docs/Assistant.md) · [Tests and limitations](docs/Testing.md)
+| Workflow | What you can do |
+| --- | --- |
+| Track positions | Replay fills, settlements, transfers, dividends and corporate actions using weighted average or FIFO. Keep paper portfolios separate. |
+| Check performance | Review historical equity, realized and unrealized results, cash, concentration, returns and drawdown. Missing quotations remain visible. |
+| Update prices offline | Enter a price and timestamp, map an Excel, CSV or TSV file or review a [JSON market snapshot](docs/Providers.md). No live CSE feed is bundled. |
+| Manage records | **Ctrl M** opens search, creation, editing and deletion with validation. Review the effect of a correction or [start an empty book](docs/Reset.md) after verification. |
+| Research and plan | Organize watchlists, alerts, goals and journal entries. Use the [local assistant or optional reviewed model requests](docs/Assistant.md). |
+| Report and reconcile | Export 15 reports to Excel, CSV or PDF. Review transfers and bank dividends through [MoneyFlow files](docs/MoneyFlow.md). |
+
+## Your data
+
+| | Local mode | Google Drive |
+| --- | --- | --- |
+| Active book | Encrypted per-user SQLite | In-memory SQLite with encrypted revisions in your Drive |
+| Offline editing | Available | A save needs remote confirmation. Retry pending changes before closing. |
+| Recovery | Password-protected portable backups | Review previous revisions or export an encrypted archive. Preserve your passphrase. |
+| Getting help | [Local recovery](docs/Storage.md) | [Migration, conflicts and recovery](docs/GoogleSetup.md) |
+
+**Cloud verification** uses simulated Google responses and synthetic ledgers. A live sign-in and Drive round trip require an authorized test account. Linked documents stay separate. No paid backend is required.
+
+**F11** toggles full screen. **Esc** restores the previous window. **Ctrl K** searches and **Ctrl L** locks the app. Check for [updates](docs/Updates.md) under Settings. The app asks before installing.
+
+## Project guides
+
+[Installation](docs/Installation.md) · [Architecture](docs/Architecture.md) · [Calculations](docs/Calculations.md) · [Integrations](docs/Integrations.md) · [Windows packaging](docs/InstallerTesting.md) · [Tests and limitations](docs/Testing.md)
 
 ## Build from source
 
@@ -37,10 +79,10 @@ rtk dotnet publish src/Desktop/EquityFlow.csproj -c Release -r win-x64 --self-co
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File tools/Notices.ps1
 ```
 
-The application uses the current Windows profile for data and key protection. Never keep the only copy of the database under the installation folder. Use **Backup & restore** to create an encrypted portable backup, preview it before restore and run integrity checks. [Recovery instructions](docs/Storage.md) cover application startup failures.
+Local mode uses the current Windows profile for data and key protection. Never keep the only copy of the database under the installation folder. Use **Backup & restore** to create an encrypted portable backup, preview it before restore and run integrity checks. [Recovery instructions](docs/Storage.md) cover application startup failures.
 
 ## Repository workflow
 
-The private origin is [Shenith2003/EquityFlow](https://github.com/Shenith2003/EquityFlow). A repository-specific post-commit hook is enabled in the original workspace. Each completed commit attempts a normal push to the matching branch. It does not stage files, force-push or store credentials. For another checkout inspect the hook, then run `rtk git config --local core.hooksPath .githooks` to opt in. If offline or blocked by a conflicting remote branch, a commit remains local until a successful push. Verify the remote after changes with `rtk git status -sb` and `rtk git ls-remote origin HEAD`.
+The public origin is [Shenith2003/EquityFlow](https://github.com/Shenith2003/EquityFlow). A repository-specific post-commit hook is enabled in the original workspace. Each completed commit attempts a normal push to the matching branch. It does not stage files, force-push or store credentials. For another checkout inspect the hook, then run `rtk git config --local core.hooksPath .githooks` to opt in. If offline or blocked by a conflicting remote branch, a commit remains local until a successful push. Verify the remote after changes with `rtk git status -sb` and `rtk git ls-remote origin HEAD`.
 
 Keep personal statements, workbooks, API keys, reports, databases and build output out of Git. The repository includes synthetic fixtures and an optional test that reads a locally specified workbook.

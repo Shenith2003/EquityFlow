@@ -17,7 +17,7 @@ The chat is temporary. Changing the page or scope clears it. Local questions do 
 
 ## Optional provider
 
-Open **AI settings** and enter a complete endpoint, model identifier and API key if required. Use only a provider you trust and are authorized to use. The app supports the text request and reply format of [Chat Completions](https://platform.openai.com/docs/api-reference/chat/create). A compatible local model server can also use a loopback address. External addresses require HTTPS. Query strings, embedded credentials and redirects are rejected. The endpoint is supplied by you. EquityFlow never discovers or contacts one automatically.
+Open **AI settings** and enter a complete endpoint, model identifier and API key if required. Use only a provider you trust and are authorized to use. The app supports the text request and reply format of [Chat Completions](https://platform.openai.com/docs/api-reference/chat/create). A compatible local model server can also use a loopback address. External addresses require HTTPS. Query strings, embedded credentials and redirects are rejected. You can also explicitly [list installed Ollama models](Providers.md) with a loopback request. Discovery sends no portfolio data, downloads no model and requires your confirmation. **Test connection** uses a fixed prompt and requires a separate send approval.
 
 Provider settings and the key are protected with the current Windows profile. They stay outside the portfolio database and its backups. After changing the endpoint, enter a new key or clear the option to reuse the old one. Choose **Disconnect** to remove this configuration. Provider billing, retention and model availability depend on the selected service.
 

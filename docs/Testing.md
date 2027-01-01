@@ -2,7 +2,7 @@
 
 ## Verified locally
 
-Windows 11 x64, OS build 26300, .NET SDK 10.0.200, Release configuration. The solution built without warnings or errors. The final xUnit run passed 73 tests with 0 failed and 0 skipped. The private workbook verification variable was set. The full TRX log remains local in `tests/TestResults/windows.trx` because test logs can contain paths.
+Version 1.2.0 was built on Windows 11 x64, OS build 26300, .NET SDK 10.0.200, Release configuration. The solution built without warnings or errors. The final xUnit run passed 133 tests with 0 failed and 0 skipped. It verified the actual 1.2 MSI. The private workbook check returned early in this run. Earlier opt-in migration runs are described below. The full TRX log stays local because it can contain machine paths.
 
 | Test class | Passed | Examples |
 | --- | ---: | --- |
@@ -14,18 +14,32 @@ Windows 11 x64, OS build 26300, .NET SDK 10.0.200, Release configuration. The so
 | ExchangeOutputTests | 4 | Excel schema, prevention of overwrites, CSV and PDF readback |
 | StorageTests | 8 | SQLite persistence, PIN, backup, restore, rollback, location and audit |
 | StorageAssistantTests | 11 | Provider restrictions, parsing and local answers |
+| ProviderRoundTripTests | 9 | Synthetic HTTP clients, retry delays, local market snapshots and model discovery |
+| MappingTests | 5 | Reviewed mappings, price separation, repeat imports and numeric delimiters |
+| MoneyFlowTests | 10 | Paired statements, validation and prevention of cycles |
+| ResetTests | 8 | Backup requirements, PIN, reset failure paths, reopen and restore |
+| RecordDeletionTests | 6 | Dependency protection, stale previews and recalculation |
+| GoogleDriveTests | 9 | Local callback, simulated OAuth, refresh, revocation, identity, quota and file APIs |
+| CloudSessionTests | 6 | Account binding, encryption, conflicting writers, interrupted uploads and retention |
+| MemoryBookTests | 2 | Migration readback, transfer retries, backup protection and journal precision |
+| ReleaseTests | 5 | Version, origin, digest, download failure and MSI property checks |
 
 The supplied workbook was opened read-only. The test staged the selected records in an isolated encrypted SQLite store, ran integrity validation, closed it, reopened it and compared the recalculated projection with the workbook's cached checks. Bank was selected as the legacy dividend destination for this test. No differences were reported. A second preview proposed no changes. The source file hash matched before and after. Neither the workbook nor the user's financial records were committed to the repository or loaded into the installed user's portfolio.
 
 The Release desktop build and the published self-contained Windows executable were run in isolated smoke mode. Each visited the 20 sections in English light mode, English dark mode and Sinhala light mode, a total of 60 page renders per run. The test used a blank profile and synthetic trades, checked realized profit and basis, and rendered selected screenshots. The local log ends with PASS. Representative screenshots were inspected. This covers page creation and layout, not every input combination or interactive sequence.
 
-WiX produced the unsigned x64 MSI. Windows Installer administrative extraction passed. The embedded application, license notices and user guide matched the source payload by SHA-256. This did not install the program or test registration, an in-place upgrade, Start menu creation or uninstall. Release hashes are in the local `artifacts/SHA256SUMS.txt`.
+The smoke runs also exercised F11 and Escape, restoration from maximized windows, all 15 report and calculator choices, a paginated Sinhala PDF, custom price imports and record management. They rendered a welcome screen and cloud views using synthetic data. A simulated network failure kept an unconfirmed change pending until retry. No live Google account was used.
+
+WiX produced the unsigned x64 MSI. Administrative extraction passed. The embedded application, license notices and user guide matched the source payload by SHA-256. An [isolated installation](InstallerTesting.md) used the actual 1.1.0 and 1.2.0 executable payloads under distinct test product codes. Custom installation, unattended upgrade without repeating the location, shortcut registration, repair and uninstall passed. A synthetic data marker survived all steps. No production user installation was changed.
+
+The [MoneyFlow interoperability check](MoneyFlow.md) passed using compiled MoneyFlow libraries and isolated synthetic ledgers. It exercised posting, duplicate checks, paired CSV and Excel files and cycle prevention. The MoneyFlow desktop UI and personal database were outside this test.
 
 ## Repeat the checks
 
 ```powershell
 rtk dotnet build EquityFlow.slnx -c Release
-$env:EQUITYFLOW_MIGRATION_TEST = 'C:\path\to\your-workbook.xlsx'
+$env:EQUITYFLOW_MSI_TEST = (Resolve-Path 'artifacts/EquityFlow-Setup-x64.msi').Path
+$env:EQUITYFLOW_MSI_VERSION = '1.2.0'
 rtk dotnet test tests/Tests.csproj -c Release --logger "trx;LogFileName=windows.trx"
 rtk proxy artifacts/win-x64/EquityFlow.exe --smoke
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File tools/VerifyPackage.ps1
@@ -35,12 +49,13 @@ When the workbook variable is absent, the corresponding opt-in test returns imme
 
 ## Outstanding acceptance work
 
-- Windows 10, other screen scaling settings, screen readers, long-term memory use, high-volume histories and full installer lifecycle need validation. The application is unsigned. No independent security or accounting certification has been performed.
+- Windows 10, other screen scaling settings, screen readers, long-term memory use and high-volume histories need validation. The application is unsigned. No independent security or accounting certification has been performed. The installer test does not exercise every interactive wizard choice or upgrading a production user through a live update prompt.
+- Google authorization, real quota behavior and remote restoration need a dedicated OAuth client, a configured project and an authorized test account. Follow [Google setup](GoogleSetup.md). The cloud tests use simulated services. Do not rely on the first cloud transfer as your only recovery copy.
 - There is no bundled live CSE entitlement, announcement stream or corporate calendar. Market, fundamental and corporate data must come from the user or an authorized feed. No live feed, AI provider, Tesseract or scanned-document workflow was tested end to end. Platform notification delivery depends on Windows settings. No monitoring runs after exit.
-- The Sinhala interface covers main navigation and many common labels. Some secondary dialogs, choices, validation messages, help, technical labels and reports remain in English. PDF output has limited complex-script support. English documentation is bundled.
+- Sinhala covers navigation, controls, validation and report headings. Some dialogs, messages and technical labels remain in English. Sinhala PDF pages are rendered as images. Use Excel or CSV for searchable values. The bundled guide includes Sinhala startup instructions.
 - The program has a single currency per book. Changing its label does not convert amounts. Historical correctness depends on actual fee, settlement and quote inputs. Intraday flows use daily performance conventions. No automatic tax filing, entitlement certification or trade execution is provided.
-- The importer uses recognized headers and known layouts. Column mappings are displayed for review. Arbitrary drag-and-drop remapping, general broker-specific extraction and automatic AI booking are unavailable. Manual transcription and verification can be necessary.
+- Custom mappings handle one Excel, CSV or TSV table. General broker-specific extraction can require manual transcription. Scanned PDF rasterization is disabled in Cloud mode to avoid temporary page files.
 - Attachments remain local file references. Back them up separately. Research ratios are calculated from manually entered values. Multi-date partial dividends need separate receipt events. Forecasting is limited to recorded expected payments and user-entered scenarios. Complex reorganizations require reviewed manual entries.
 - Use the table preferences button to explicitly save a filter, layout and sort selection. A company can be marked as a favorite across sessions. This feature is limited to companies. Some dashboard views use selectors instead of displaying all charts at once.
 - Cost basis and historical financial results are rebuilt in memory. The window uses imperative page composition alongside a shared observable workspace. Large imports, report generation and some recalculations may temporarily block the UI. The audit trail is local. No remote diagnostic service is used.
-- MoneyFlow has a documented outbound JSON contract only. Bidirectional sync and verification against the actual MoneyFlow app remain future work.
+- MoneyFlow exchange requires explicit file import and export in each direction. There is no automatic synchronization or deletion propagation.
