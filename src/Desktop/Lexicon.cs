@@ -1,7 +1,7 @@
 namespace EquityFlow;
 
 // Lookup is deliberately exact. Keep enum values, persisted filters, user data and field keys unchanged.
-public static class Lexicon
+public static partial class Lexicon
 {
     private static readonly Dictionary<string,string> Labels = new(StringComparer.Ordinal)
     {
@@ -459,6 +459,8 @@ public static class Lexicon
 
     static Lexicon()
     {
+        AddInterfaceLabels(Labels);
+        AddValidationLabels(Labels);
         foreach (var type in Enum.GetValues<Kind>())
         {
             string label = UI.Title(type.ToString());
@@ -472,5 +474,12 @@ public static class Lexicon
                 Labels.TryAdd(state.ToString(), translated);
     }
 
-    public static string Translate(string en) => Labels.GetValueOrDefault(en, en);
+    public static string Translate(string en)
+    {
+        if(Labels.TryGetValue(en,out var si))return si;
+        if(en.StartsWith("＋  ",StringComparison.Ordinal))return "＋  "+Translate(en[3..]);
+        if(en.StartsWith("SIMULATION    •    ",StringComparison.Ordinal))
+            return "අත්හදා බැලීම    •    "+Translate(en["SIMULATION    •    ".Length..]);
+        return en;
+    }
 }

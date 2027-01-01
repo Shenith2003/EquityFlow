@@ -43,7 +43,7 @@ public partial class Shell
     {
         var accounts=book.Accounts.Select(a=>(a,s:vm.Scope(a:a.Id)));
         return Col(Bar(Btn("＋  Broker account",()=>AccountEdit(),true),Btn("＋  Fee schedule",()=>FeeEdit()),Btn("Transfer cash",()=>Edit(New(Kind.TransferCash))),Btn("Transfer shares",()=>Edit(New(Kind.TransferShares))),Btn("Broker statement",()=>Go(17))).Gap(bottom:10),
-            GridList("Accounts in "+vm.Port(vm.P),accounts.Select(t=>new{_=t.a,t.a.Name,t.a.Broker,t.a.Reference,t.a.Active,t.s.BuyingPower,t.s.Settled,t.s.Unsettled,t.s.Reserved,t.s.MarketValue,t.s.Cost,t.s.Equity}),x=>AccountEdit(x._)).Gap(bottom:14),
+            GridList(L("Accounts in ","ගිණුම්    •    ")+vm.Port(vm.P),accounts.Select(t=>new{_=t.a,t.a.Name,t.a.Broker,t.a.Reference,t.a.Active,t.s.BuyingPower,t.s.Settled,t.s.Unsettled,t.s.Reserved,t.s.MarketValue,t.s.Cost,t.s.Equity}),x=>AccountEdit(x._)).Gap(bottom:14),
             GridList("Fee schedules",book.Schedules.OrderByDescending(x=>x.Date).Select(x=>new{_=x,Account=vm.Broker(x.AccountId),Effective=vm.Day(x.Date),Buy=Pct(x.BuyRate*100),Sell=Pct(x.SellRate*100),DayTrade=Pct(x.DayRate*100),x.Minimum,x.Fixed}),x=>FeeEdit(x._),empty:"Set a schedule to calculate break-even prices and estimate fees. Actual charges are entered on each trade."));
     }
     FrameworkElement CashPage()
@@ -51,7 +51,7 @@ public partial class Shell
         var choice=Pick(Enum.GetValues<Kind>().Where(k=>k<=Kind.Correction).Select(k=>k.ToString()),null,160);
         return Col(Bar(choice.Gap(right:8,bottom:6),Btn("＋  Record movement",()=>Edit(New(Enum.Parse<Kind>((string)choice.SelectedItem))),true),Btn("Reconcile statement",ReconcileCash),Btn("Import",()=>Go(17))).Gap(bottom:10),
             Metrics(("Settled",M(snap.Settled),"Cleared balance","\uE8FB"),("Unsettled",M(snap.Unsettled),"Includes payables","\uE823"),("Reserved",M(snap.Reserved),"Open orders","\uE72E"),("Buying power",M(snap.BuyingPower),"Available","\uE8C7")),
-            GridList("Cash ledger    •    "+vm.Currency,snap.Ledger.AsEnumerable().Reverse().Select(x=>new{_=x.Entry,x.Entry.Date,x.Entry.Kind,Account=vm.Broker(x.AccountId),x.Entry.Code,x.Amount,x.Balance,x.Settled,x.Entry.Settlement,x.Fees,x.Entry.Reference}),x=>Edit(x._),370).Gap(bottom:15),
+            GridList(Label("Cash ledger")+"    •    "+vm.Currency,snap.Ledger.AsEnumerable().Reverse().Select(x=>new{_=x.Entry,x.Entry.Date,x.Entry.Kind,Account=vm.Broker(x.AccountId),x.Entry.Code,x.Amount,x.Balance,x.Settled,x.Entry.Settlement,x.Fees,x.Entry.Reference}),x=>Edit(x._),370).Gap(bottom:15),
             GridList("Reconciliation history",vm.Items("Reconcile").Select(x=>new{x.Date,Account=vm.Broker(x.AccountId),Reported=x.Value,Calculated=x.Target,Difference=x.Value-x.Target,x.Notes,x.Attachment})).Gap(bottom:14),
             Activity(vm.Entries.Where(x=>x.Kind<=Kind.Correction&&x.State is State.Draft or State.Cancelled),"Unposted movements"));
     }
@@ -63,14 +63,14 @@ public partial class Shell
         if(f.Run(()=>{
             var s=vm.Scope(f.Date("Closing date"),Pid(f),Aid(f));
             decimal n=f.N("Reported balance");
-            if(!Yes($"Ledger     {Number(s.Cash)}\nReported     {Number(n)}\nDifference     {Number(n-s.Cash)}\n\nSave this comparison?"))return false;
+            if(!Yes($"{L("Ledger","ලෙජරය")}     {Number(s.Cash)}\n{Label("Reported")}     {Number(n)}\n{Label("Difference")}     {Number(n-s.Cash)}\n\n{L("Save this comparison?","සැසඳීම සුරකින්නද?")}"))return false;
             vm.Save(new Item("Reconcile","Broker balance",Pid(f),Aid(f),Date:f.Date("Closing date"),Value:n,Target:s.Cash,Notes:f.S("Notes"),Attachment:f.S("Attachment")));return true;
         },"Compare"))Render();
     }
     FrameworkElement PortfolioPage()
     {
         return Col(Bar(Btn("＋  Portfolio",()=>PortfolioEdit(simulation:vm.Paper)),Btn("Add opening shares",()=>Edit(New(Kind.OpeningShares))),Btn("Transfer",()=>Edit(New(Kind.TransferShares))),Btn("Update price",()=>PriceEdit())).Gap(bottom:8),
-            GridList("Holdings as of "+vm.Day(vm.AsOf),snap.Holdings.OrderByDescending(x=>x.Quantity>0).Select(h=>{
+            GridList(L("Holdings as of ","සතු කොටස්    •    ")+vm.Day(vm.AsOf),snap.Holdings.OrderByDescending(x=>x.Quantity>0).Select(h=>{
                 var c=vm.Company(h.Code);var t=vm.Items("Target").FirstOrDefault(t=>t.Code==h.Code&&t.AccountId==h.AccountId&&t.PortfolioId==h.PortfolioId);
                 var s=Engine.Fees(book,h.AccountId,vm.AsOf);
                 return new{h.Code,Company=vm.Name(h.Code),h.Quantity,h.Available,h.Average,h.Cost,h.Price,h.MarketValue,h.Unrealized,Return=Pct(h.ReturnPct),h.Realized,h.Dividends,h.Profit,h.BreakEven,
@@ -91,7 +91,7 @@ public partial class Shell
     {
         var sims=book.Portfolios.Where(p=>p.Virtual).ToList();
         var actions=Bar(Btn("＋  Virtual portfolio",()=>PortfolioEdit(simulation:true),true));
-        foreach(var sim in sims)actions.Children.Add(Btn("Open "+sim.Name,()=>{vm.P=sim.Id;vm.Refresh();Go(0);}));
+        foreach(var sim in sims)actions.Children.Add(Btn(Label("Open")+" "+sim.Name,()=>{vm.P=sim.Id;vm.Refresh();Go(0);}));
         if(vm.Paper)actions.Children.Add(Btn("Add virtual cash",()=>Edit(New(Kind.OpeningCash))));
         return Col(Card(Col(H("Paper trading"),Txt("Select a simulation to use the normal trading, ledger and dividend tools with virtual cash. Quotes and broker profiles are shared. Simulated entries stay separate from actual returns.",14,"Soft").Gap(bottom:14),actions),20,"Tint").Gap(bottom:14),PortfoliosList(true));
     }

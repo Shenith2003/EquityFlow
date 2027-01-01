@@ -46,6 +46,8 @@ public partial class Shell
                     File.AppendAllText(log,$"{mode}  {id}   {pages[id]}\n");
                 }
             }
+            VerifySinhala(root);
+            File.AppendAllText(log,"Sinhala display, status choices, date fields and PDF rendering verified\n");
             vm.Set("Language","English");
             Theme("Light");
             for(int i=0;i<ReportNames.Length;i++){
@@ -71,6 +73,28 @@ public partial class Shell
             File.AppendAllText(log,"Simulation and consolidation verified\nPASS\n");
             Application.Current.Shutdown(0);
         }catch(Exception e){File.WriteAllText("smoke-error.log",e.ToString());Application.Current.Shutdown(2);}
+    }
+    static void VerifySinhala(string root)
+    {
+        if(!UI.Sinhala)throw new InvalidOperationException("Required Sinhala display mode is missing.");
+        var selector=Pick(["Pending","Filled"],"Pending");
+        if(selector.ItemTemplate==null || (string)selector.SelectedItem!="Pending" ||
+           (string)SinhalaCell.Display("Pending","Status")=="Pending" ||
+           (string)SinhalaCell.Display("Pending","Company")!="Pending")
+            throw new InvalidOperationException("Display localization changed data or was bypassed.");
+        var form=new Form(null,"New Buy");
+        form.Choice("Status",["Filled","Pending"],"Filled");
+        form.Text("Date",new DateTime(2025,4,1));
+        if(form.S("Status")!="Filled"||form.Date("Date")!=new DateTime(2025,4,1)||
+            UI.Heading("Open")!="ආරම්භක මිල"||UI.Heading("Close")!="අවසාන මිල")
+            throw new InvalidOperationException("Incorrect localization of canonical inputs.");
+        form.Close();
+        var pdf=Path.Combine(root,"Sinhala.pdf");
+        SinhalaReport.WritePdf(pdf,"ආයෝජන කළඹ","පරීක්ෂණ දත්ත • LKR",["සමාගම","ප්‍රමාණය","පිරිවැය"],
+           Enumerable.Range(1,32).Select(n=>new object?[]{"පරීක්ෂණ සමාගම "+n,n,n*10.50m}).ToArray());
+        using var document=UglyToad.PdfPig.PdfDocument.Open(pdf);
+        if(document.NumberOfPages<2||document.GetPages().Any(p=>!p.GetImages().Any()))
+            throw new InvalidOperationException("Sinhala PDF page image missing.");
     }
     static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
     {

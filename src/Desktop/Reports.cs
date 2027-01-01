@@ -15,7 +15,7 @@ public partial class Shell
     {
         string all = L("All companies", "සියලු සමාගම්"), types = L("All types", "සියලු වර්ග");
         var kind = Pick(ReportNames, ReportNames[reportIndex], 235);
-        var company = Pick(new[] { all }.Concat(book.Securities.Select(c => c.Code).Order()), reportCode, 160);
+        var company = Pick(new[] { all }.Concat(book.Securities.Select(c => c.Code).Order()), reportCode, 160, localize:false);
         var side = Pick([types, "Buy", "Sell"], reportSide, 135);
         bool byCompany = reportIndex is 1 or 2 or 4 or 5 or 6 or 7 or 8 or 12;
         bool bySide = reportIndex is 2 or 4 or 8;
@@ -28,11 +28,11 @@ public partial class Shell
 
         string code = byCompany && company.SelectedIndex > 0 ? (string)company.SelectedItem : "";
         string type = bySide && side.SelectedIndex > 0 ? (string)side.SelectedItem : "";
-        string title = (vm.Paper ? "SIMULATION   /   " : "") + ReportNames[reportIndex];
-        string period = reportIndex is 0 or 1 or 6 ? $"As of {vm.Day(vm.AsOf)}" : $"{vm.Day(vm.From)} – {vm.Day(vm.AsOf)}";
-        string subtitle = $"{vm.Port(vm.P)}   •   {vm.Broker(vm.A)}   •   {period}   •   {vm.Currency}   •   {vm.Method}";
+        string title = (vm.Paper ? Label("SIMULATION")+"   /   " : "") + Label(ReportNames[reportIndex]);
+        string period = reportIndex is 0 or 1 or 6 ? $"{Label("As of")} {vm.Day(vm.AsOf)}" : $"{vm.Day(vm.From)} – {vm.Day(vm.AsOf)}";
+        string subtitle = $"{vm.Port(vm.P)}   •   {vm.Broker(vm.A)}   •   {period}   •   {vm.Currency}   •   {Label(vm.Method.ToString())}";
         if (code != "") subtitle += "   •   " + code;
-        if (type != "") subtitle += "   •   " + type;
+        if (type != "") subtitle += "   •   " + Label(type);
         var holdings = snap.Holdings.Where(h => h.Quantity != 0 && (code == "" || h.Code == code)).OrderBy(h => h.Code).ToList();
         bool InRange(DateTime? d) => d?.Date >= vm.From && d?.Date <= vm.AsOf;
         bool Filter(Entry e) => InRange(e.Date) && (code == "" || e.Code == code) && (type == "" || e.Kind.ToString() == type);
@@ -40,20 +40,24 @@ public partial class Shell
         var entries = vm.Entries.Where(Filter).ToList();
         if (reportIndex is 0 or 1 or 6 or 9 or 10 or 11 or 13)
         {
-            if (holdings.Any(h => h.Quote == null)) subtitle += "   •   Incomplete prices";
+            if (holdings.Any(h => h.Quote == null)) subtitle += "   •   "+Label("Incomplete prices");
             var oldest = holdings.Min(h => h.Quote?.Date);
-            if (oldest != null) subtitle += $"   •   Oldest closing quote {oldest:yyyy-MM-dd HH:mm}";
+            if (oldest != null) subtitle += $"   •   {Label("Oldest closing quote")} {oldest:yyyy-MM-dd HH:mm}";
         }
-        if (reportIndex == 4 && (code != "" || type != "")) subtitle += "   •   Balances include all activity";
-        if (reportIndex is 1 or 6) subtitle += "   •   Open holdings only";
+        if (reportIndex == 4 && (code != "" || type != "")) subtitle += "   •   "+Label("Balances include all activity");
+        if (reportIndex is 1 or 6) subtitle += "   •   "+Label("Open holdings only");
 
         FrameworkElement Show<T>(IEnumerable<T> rows)
         {
             var data = rows.ToList();
             var properties = typeof(T).GetProperties();
-            var headings = properties.Select(p => UI.Title(p.Name)).ToArray();
+            var headings = properties.Select(p => UI.Heading(p.Name)).ToArray();
             var table = UI.Table(data, Math.Min(412, data.Count * 39 + 65));
-            object?[][] Values() => table.Items.Cast<T>().Select(x => properties.Select(p => p.GetValue(x)).ToArray()).ToArray();
+            object?[][] Values(bool localized=true) => table.Items.Cast<T>().Select(x => properties.Select(p =>
+            {
+                var value = p.GetValue(x);
+                return localized && vm.IsSi && value != null ? SinhalaCell.Display(value,p.Name) : value;
+            }).ToArray()).ToArray();
             void Save(string ext, string fileType)
             {
                 var file = OutFile($"EquityFlow-{(vm.Paper ? "Simulation-" : "")}{ReportNames[reportIndex]}-{vm.AsOf:yyyyMMdd}.{ext}", fileType);
@@ -62,14 +66,17 @@ public partial class Shell
                     throw new ArgumentException($"Choose a .{ext} file.");
                 if (ext == "xlsx" && File.Exists(file))
                     throw new InvalidOperationException("Choose a new file name. Existing Excel workbooks are protected from replacement.");
-                string[] fields = headings;
-                object?[][] values = Values();
+                // CSV is a machine-readable interchange format with stable English keys.
+                string[] fields = ext=="csv"?properties.Select(p=>UI.Title(p.Name)).ToArray():headings;
+                object?[][] values = Values(ext!="csv");
                 if (ext == "csv" && vm.Paper)
                 {
-                    fields = ["Portfolio mode", .. headings];
+                    fields = ["Portfolio mode", .. fields];
                     values = values.Select(r => new object?[] { "SIMULATION" }.Concat(r).ToArray()).ToArray();
                 }
-                ReportWriter.Write(file, title, subtitle, fields, values);
+                if(ext=="pdf" && (vm.IsSi || SinhalaReport.ContainsSinhala(subtitle,values)))
+                    SinhalaReport.WritePdf(file,title,subtitle,fields,values);
+                else ReportWriter.Write(file, title, subtitle, fields, values);
                 Info(L("Saved a local report.","වාර්තාව සුරකින ලදී."));
             }
             var actions = Bar(Btn("Excel", () => Save("xlsx", "Excel workbook|*.xlsx"), true),
@@ -169,25 +176,8 @@ public partial class Shell
     {
         var dialog = new PrintDialog();
         if (dialog.ShowDialog() != true) return;
-        var document = new FlowDocument
-        {
-            PagePadding = new Thickness(32), PageHeight = dialog.PrintableAreaHeight, PageWidth = dialog.PrintableAreaWidth,
-            ColumnWidth = dialog.PrintableAreaWidth, FontFamily = new("Segoe UI, Nirmala UI"), FontSize = 11
-        };
-        document.Blocks.Add(new Paragraph(new Run("EquityFlow    /    " + title)) { FontWeight = FontWeights.Bold, FontSize = 17 });
-        document.Blocks.Add(new Paragraph(new Run(subtitle)) { Foreground = Brushes.SlateGray });
-        foreach (var row in rows)
-        {
-            var paragraph = new Paragraph { BorderBrush = Brushes.LightSlateGray, BorderThickness = new Thickness(0, 1, 0, 0), Padding = new Thickness(0, 7, 0, 7) };
-            for (int i = 0; i < row.Length; i++)
-            {
-                string value = row[i] switch { DateTime d => d.ToString("yyyy-MM-dd HH:mm"), null => "—", _ => row[i]?.ToString() ?? "" };
-                paragraph.Inlines.Add(new Bold(new Run(headings[i] + " ")));
-                paragraph.Inlines.Add(new Run(value + "      "));
-            }
-            document.Blocks.Add(paragraph);
-        }
-        dialog.PrintDocument(((IDocumentPaginatorSource)document).DocumentPaginator, "EquityFlow " + title);
+        var paginator=SinhalaReport.Paginate(title,subtitle,headings,rows,dialog.PrintableAreaWidth,dialog.PrintableAreaHeight);
+        dialog.PrintDocument(paginator, "EquityFlow " + title);
     }
 }
 

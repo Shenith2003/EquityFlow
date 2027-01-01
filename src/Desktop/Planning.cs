@@ -23,18 +23,18 @@ public partial class Shell
             vm.Save(due.Cast<Entity>().ToArray());
             if(vm.Get("Notifications","In app")=="Desktop"){
                 tray??=new System.Windows.Forms.NotifyIcon{Icon=System.Drawing.Icon.ExtractAssociatedIcon(Environment.ProcessPath!)??System.Drawing.SystemIcons.Information,Text="EquityFlow",Visible=true};
-                tray.ShowBalloonTip(4000,"EquityFlow",$"{due.Length} portfolio alerts. Open the notification center to review.",System.Windows.Forms.ToolTipIcon.Info);
+                tray.ShowBalloonTip(4000,"EquityFlow",L($"{due.Length} portfolio alerts. Open the notification center to review.",$"කළඹේ ඇඟවීම් {due.Length}ක් ඇත. දැනුම්දීම් මධ්‍යස්ථානය විවෘත කරන්න."),System.Windows.Forms.ToolTipIcon.Info);
             }
             if(vm.Page is 0 or 15)Render();
         }
-        if(clicked)Info($"{due.Length} new alerts across portfolios. Each rule can notify once a day.");
+        if(clicked)Info(L($"{due.Length} new alerts across portfolios. Each rule can notify once a day.",$"සියලු කළඹවල නව ඇඟවීම් {due.Length}ක් ඇත. එක් නීතියකට දිනකට එක් දැනුම්දීමකි."));
     }
     FrameworkElement AlertsPage()
     {
         return Col(Bar(Btn("＋  Alert",()=>ItemEdit(new Item("Alert","",vm.P??"",vm.A??"")),true),Btn("Check now",()=>CheckAlerts(true)),
             Btn("Mark all read",()=>{var unread=vm.Items("Notification").Where(i=>!i.Disabled).Select(i=>(Entity)(i with{Disabled=true})).ToArray();if(unread.Length>0)vm.Save(unread);Render();})).Gap(bottom:7),
             Txt("Checks run while EquityFlow is open and unlocked. Cached quotes can trigger rules. One notification per rule per day.",13,"Soft").Gap(bottom:14),
-            GridList("Notification center",vm.Items("Notification").Select(i=>new{_=i,Status=i.Disabled?"Read":"New",i.Date,i.Name,i.Code,i.Category,Quote=i.Value,i.Target,i.Notes}),x=>{vm.Save(x._ with{Disabled=true});Render();},280).Gap(bottom:14),
+            GridList("Notification center",vm.Items("Notification").Select(i=>new{_=i,Status=i.Disabled?"Read":"New",i.Date,i.Name,i.Code,Category=Label(i.Category),Quote=i.Value,i.Target,i.Notes}),x=>{vm.Save(x._ with{Disabled=true});Render();},280).Gap(bottom:14),
             GridList("Alert rules",vm.Items("Alert").Select(x=>new{_=x,x.Name,x.Code,Condition=x.Category,x.Target,SnoozedUntil=x.Due,Active=!x.Disabled}),x=>ItemEdit(x._)));
     }
     void ItemEdit(Item x)
@@ -108,13 +108,13 @@ public partial class Shell
                 GridList("Investment goals",goals,x=>ItemEdit(x._)).Gap(bottom:14),Activity(vm.Entries.Where(x=>x.Kind is Kind.Deposit or Kind.Withdrawal),"Contribution history"));
         }
         if(type=="Watch"){
-            var group=temporary.GetValueOrDefault("Watch","All lists");
-            if(!list.Any(x=>x.Category==group))group="All lists";
-            var select=Pick(new[]{"All lists"}.Concat(list.Select(x=>x.Category).Distinct()),group,173,s=>{temporary["Watch"]=s;Render();});
-            var rows=list.Where(i=>group=="All lists"||i.Category==group).Select(i=>{
+            var group=temporary.GetValueOrDefault("Watch",Label("All lists"));
+            if(!list.Any(x=>x.Category==group))group=Label("All lists");
+            var select=Pick(new[]{Label("All lists")}.Concat(list.Select(x=>x.Category).Distinct()),group,173,s=>{temporary["Watch"]=s;Render();},localize:false);
+            var rows=list.Where(i=>group==Label("All lists")||i.Category==group).Select(i=>{
                 var price=vm.Prices(i.Code).LastOrDefault();
                 return new{_=i,i.Code,i.Name,List=i.Category,Latest=price?.Close,Change=Pct(Change(i.Code)),Buy=i.Value,Sell=i.Target,
-                ToBuy=Pct(Calc.Percent(i.Value-price?.Close,price?.Close)),ToSell=Pct(Calc.Percent(i.Target-price?.Close,price?.Close)),i.Priority,Status=i.Tags,i.Notes,Updated=price?.Date};});
+                ToBuy=Pct(Calc.Percent(i.Value-price?.Close,price?.Close)),ToSell=Pct(Calc.Percent(i.Target-price?.Close,price?.Close)),i.Priority,ResearchStatus=i.Tags,i.Notes,Updated=price?.Date};});
             return Col(Bar(add,select.Gap(right:8),Btn("Manage alerts",()=>Go(15))).Gap(bottom:12),GridList("Watchlists",rows,x=>ItemEdit(x._),450));
         }
         return Col(Bar(add).Gap(bottom:9),GridList("Journal entries",list.Select(x=>new{_=x,x.Date,x.Name,x.Code,x.Category,x.Tags,Review=x.Due,Entry=x.Value,Exit=x.Target,x.Notes,x.Link,x.Attachment}),x=>ItemEdit(x._),480));

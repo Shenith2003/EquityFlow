@@ -42,7 +42,7 @@ public partial class Shell
             if(series.Items.Count>=2)model.Series.Add(series);
         }
         if(model.Series.Count==0){
-            var series=new LineSeries{Color=ColorOf("Accent"),StrokeThickness=2.4,MarkerType=points.Count<=20?MarkerType.Circle:MarkerType.None,MarkerSize=3,MarkerFill=ColorOf("Accent"),TrackerFormatString=caption+"\n{2:dd MMM yyyy}   {4:#,##0.00####}"};
+            var series=new LineSeries{Color=ColorOf("Accent"),StrokeThickness=2.4,MarkerType=points.Count<=20?MarkerType.Circle:MarkerType.None,MarkerSize=3,MarkerFill=ColorOf("Accent"),TrackerFormatString=Label(caption)+"\n{2:dd MMM yyyy}   {4:#,##0.00####}"};
             foreach(var p in points)series.Points.Add(new(DateTimeAxis.ToDouble(p.Date),p.Value is decimal n?(double)n:double.NaN));
             model.Series.Add(series);
         }
@@ -77,7 +77,7 @@ public partial class Shell
         }else{
             pane.Children.Add(Plot(perf.History.Select(h=>(h.Date,kind switch{"Profit / loss"=>h.Profit,"Dividends"=>h.Dividends,"Contributions"=>h.NetCapital,_=>h.Equity})),kind));
         }
-        pane.Children.Add(Txt($"{vm.Day(vm.From)}   –   {vm.Day(vm.AsOf)}    •    "+(perf.Complete?"Dated observations":"Incomplete price coverage"),12,perf.Complete?"Soft":"Warning").Gap(top:8));
+        pane.Children.Add(Txt($"{vm.Day(vm.From)}   –   {vm.Day(vm.AsOf)}    •    "+Label(perf.Complete?"Dated observations":"Incomplete price coverage"),12,perf.Complete?"Soft":"Warning").Gap(top:8));
         return Card(pane);
     }
     bool ShowWidget(string key)=>vm.Get("Widget."+key)!="off";
@@ -105,7 +105,7 @@ public partial class Shell
                 Step("\uE9D2",L("Market prices","වෙළෙඳපොළ මිල"),L("Add dated prices for the companies you own or follow.","සමාගම් සඳහා දින සහිත මිල ගණන් එක් කරන්න."),PageName(6),()=>Go(6))));
             return area;
         }
-        if(snap.Warnings.Count>0)area.Children.Add(Card(Pair(Col(Txt(L("Check your balances and prices","ශේෂ සහ මිල පරීක්ෂා කරන්න"),14,"Warning",true),Txt(string.Join("\n",snap.Warnings.Take(3)),12,"Soft").Gap(top:5)),Btn("Review market",()=>Go(6))),13).Gap(bottom:15));
+        if(snap.Warnings.Count>0)area.Children.Add(Card(Pair(Col(Txt(L("Check your balances and prices","ශේෂ සහ මිල පරීක්ෂා කරන්න"),14,"Warning",true),Txt(string.Join("\n",snap.Warnings.Take(3).Select(Message)),12,"Soft").Gap(top:5)),Btn("Review market",()=>Go(6))),13).Gap(bottom:15));
         var history=vm.History();
         if(ShowWidget("History"))area.Children.Add(Split(Timeline(history),Figures(L("Cash overview","මුදල් සාරාංශය"),
             (L("Deposits","තැන්පතු"),M(snap.Deposits)),(L("Withdrawals","ආපසු ගැනීම්"),M(snap.Withdrawals)),
@@ -118,7 +118,7 @@ public partial class Shell
         if(ShowWidget("Planning")){
             area.Children.Add(Split(GridList("Upcoming dividends",vm.Entries.Where(e=>e.Kind==Kind.Dividend&&e.State is State.Expected or State.Announced or State.PartiallyReceived).Select(e=>new{e.Code,e.Due,Pending=e.Amount-e.Tax-(e.Received??0)}),height:215,filter:false),
                 GridList("Goals",vm.Items("Goal").Select(x=>new{x.Name,Progress=Pct(Calc.Percent(vm.Goal(x),x.Target))}),height:215,filter:false)).Gap(bottom:15));
-            area.Children.Add(GridList("Active alerts",vm.Items("Alert").Where(x=>!x.Disabled).Select(x=>new{x.Name,x.Code,x.Category,x.Target}),height:210,filter:false));
+            area.Children.Add(GridList("Active alerts",vm.Items("Alert").Where(x=>!x.Disabled).Select(x=>new{x.Name,x.Code,Category=Label(x.Category),x.Target}),height:210,filter:false));
         }
         return area;
         string Rank(bool low){var ranked=snap.Holdings.Where(h=>h.Quantity>0&&h.ReturnPct!=null).OrderBy(h=>h.ReturnPct);var h=low?ranked.FirstOrDefault():ranked.LastOrDefault();return h==null?"N/A":h.Code+"   "+Pct(h.ReturnPct);}

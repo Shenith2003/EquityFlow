@@ -36,7 +36,7 @@ public partial class Shell
         var f=new Form(this,(vm.Paper?"SIMULATION    •    ":"")+(existing?"Edit ":"New ")+UI.Title(e.Kind.ToString()),555,750);
         if(existing)
         {
-            f.Note("ID    "+e.Id+"\n"+Status(e));
+            f.Note("ID    "+e.Id+"\n"+(vm.IsSi?SinhalaCell.Display(Status(e),"Status").ToString():Status(e)));
             if(trade && e.State is State.Pending or State.PartiallyFilled && Status(e)!="Fully executed")
                 f.Add(Btn("Add execution to this order",()=>{
                     var q=e.Quantity-book.Entries.Where(x=>x.ParentId==e.Id&&x.State==State.Filled).Sum(x=>x.Quantity);
@@ -121,13 +121,13 @@ public partial class Shell
             var at=revised.Date.Date>DateTime.Today?revised.Date.Date:DateTime.Today;
             Snapshot At(Book b)=>Engine.Calculate(b,at,revised.PortfolioId,revised.AccountId,vm.Method,vm.Paper);
             var before=At(book);var after=At(projected);
-            string prompt=$"{revised.Kind}    •    {state}    •    {vm.Port(revised.PortfolioId)}    •    {vm.Broker(revised.AccountId)}\nAs of {at:yyyy-MM-dd}\n\n"+Impact(before,after,code);
+            string prompt=$"{Label(revised.Kind.ToString())}    •    {Label(state.ToString())}    •    {vm.Port(revised.PortfolioId)}    •    {vm.Broker(revised.AccountId)}\n{Label("As of")} {at:yyyy-MM-dd}\n\n"+Impact(before,after,code);
             if(revised.NewCode!="")prompt+="\n\n"+Impact(before,after,revised.NewCode);
-            if(div)prompt+=$"\n\nNet dividend   {Number(revised.Amount-revised.Tax)}    •    {f.S("Destination")}";
-            if(transfer)prompt+="\n\nTransfer to "+vm.Broker(revised.ToAccountId);
+            if(div)prompt+=$"\n\n{L("Net dividend","ශුද්ධ ලාභාංශය")}   {Number(revised.Amount-revised.Tax)}    •    {Label(f.S("Destination"))}";
+            if(transfer)prompt+="\n\n"+L("Transfer to ","ලැබෙන ගිණුම    ")+vm.Broker(revised.ToAccountId);
             if(!existing&&book.Entries.Any(x=>x.PortfolioId==revised.PortfolioId&&x.AccountId==revised.AccountId&&x.Kind==revised.Kind&&x.Date.Date==revised.Date.Date&&x.Amount==revised.Amount&&x.Code==code&&x.Quantity==revised.Quantity&&x.Price==revised.Price))
-                prompt+="\n\nPossible duplicate. Verify this is a separate event.";
-            if(!Yes(prompt+"\n\nSave this record?","Review ledger impact"))return false;
+                prompt+="\n\n"+L("Possible duplicate. Verify this is a separate event.","මෙය අනුපිටපතක් විය හැක. වෙනම ගනුදෙනුවක් බව තහවුරු කරන්න.");
+            if(!Yes(prompt+"\n\n"+L("Save this record?","මෙම සටහන සුරකින්නද?"),"Review ledger impact"))return false;
             vm.Save(changes.ToArray());return true;
         },"Review changes"))Render();
     }
@@ -153,10 +153,10 @@ public partial class Shell
         var received=snap.Ledger.Where(x=>x.Entry.Kind==Kind.Dividend).ToArray();
         var pending=rows.Where(x=>x.State is State.Expected or State.Announced or State.PartiallyReceived);
         return Col(Bar(Btn("＋  Dividend",()=>Edit(New(Kind.Dividend)),true),Btn("Stock dividend",()=>Edit(New(Kind.StockDividend)))).Gap(bottom:9),
-          Metrics(("Dividends",M(snap.Dividends),received.Length+" receipts","\uE8A5"),("Direct to bank",M(snap.BankDividends),"Outside broker cash","\uE825"),
+          Metrics(("Dividends",M(snap.Dividends),L(received.Length+" receipts","ලැබීම් "+received.Length),"\uE8A5"),("Direct to bank",M(snap.BankDividends),"Outside broker cash","\uE825"),
             ("Outstanding",M(pending.Sum(x=>x.Amount-x.Tax-(x.Received??0))),"Unconfirmed income","\uE823"),("Yield on cost",Pct(snap.YieldPct),"Remaining basis","\uE9D9")),
-          GridList("Payment calendar",rows.OrderByDescending(x=>x.Due??x.Date).Select(x=>new{_=x,x.Code,x.Date,x.Due,x.State,Destination=x.ToBank?"Bank":"Broker",x.Amount,x.Tax,Net=x.Amount-x.Tax,Received=received.FirstOrDefault(r=>r.Entry.Id==x.Id)?.Dividend,x.Eligible,x.ExDate,x.RecordDate,x.Category}),x=>Edit(x._)).Gap(bottom:15),
-          Split(GridList("Monthly income",received.GroupBy(x=>x.Entry.Date.ToString("yyyy MMM")).Select(g=>new{Month=g.Key,Total=g.Sum(x=>x.Dividend)}),filter:false),
+          GridList("Payment calendar",rows.OrderByDescending(x=>x.Due??x.Date).Select(x=>new{_=x,x.Code,x.Date,x.Due,x.State,Destination=x.ToBank?"Bank":"Broker",x.Amount,x.Tax,Net=x.Amount-x.Tax,Received=received.FirstOrDefault(r=>r.Entry.Id==x.Id)?.Dividend,x.Eligible,x.ExDate,x.RecordDate,Category=Label(x.Category)}),x=>Edit(x._)).Gap(bottom:15),
+          Split(GridList("Monthly income",received.GroupBy(x=>x.Entry.Date.ToString("yyyy MMM",vm.IsSi?System.Globalization.CultureInfo.GetCultureInfo("si-LK"):System.Globalization.CultureInfo.InvariantCulture)).Select(g=>new{Month=g.Key,Total=g.Sum(x=>x.Dividend)}),filter:false),
             GridList("By company and year",received.GroupBy(x=>(x.Entry.Code,x.Entry.Date.Year)).Select(g=>new{g.Key.Year,g.Key.Code,Total=g.Sum(x=>x.Dividend)}),filter:false)));
     }
     FrameworkElement ActionsPage()

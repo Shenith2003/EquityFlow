@@ -19,6 +19,11 @@ public static class UI
     public static SolidColorBrush B(string key) => key.StartsWith('#')?new((Color)ColorConverter.ConvertFromString(key)):(SolidColorBrush)Application.Current.Resources[key];
     public static bool Dark, Sinhala;
     public static string Label(string text)=>Sinhala?Lexicon.Translate(text):text;
+    public static string Heading(string field)=>Sinhala?field switch
+    {
+        "Open"=>"ආරම්භක මිල","Close"=>"අවසාන මිල",_=>Label(Title(field))
+    }:Title(field);
+    public static string Message(string text)=>Sinhala?Lexicon.Message(text):text;
     public static void Theme(string mode)
     {
         Dark=mode=="Dark"||mode=="System"&&Registry.GetValue(@"HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize","AppsUseLightTheme",1) is 0;
@@ -46,18 +51,19 @@ public static class UI
     public static TextBlock H(string label)=>Txt(label,16,"Ink",true).Gap(bottom:12);
     public static Button Btn(string text,Action action,bool primary=false,string? tip=null)
     {
-        var b=new Button{Content=Label(text),Command=new RelayCommand(()=>Guard(action)),ToolTip=tip,Margin=new(0,0,7,6)};
+        var b=new Button{Content=Label(text),Command=new RelayCommand(()=>Guard(action)),ToolTip=tip==null?null:Label(tip),Margin=new(0,0,7,6)};
         if(primary){b.Background=B("#2563EB");b.Foreground=Brushes.White;b.BorderThickness=new(0);}
-        AutomationProperties.SetName(b,text);return b;
+        AutomationProperties.SetName(b,Label(text));return b;
     }
     public static void Guard(Action a){try{a();}catch(Exception e){Error(e.Message);}}
-    public static void Error(string text)=>MessageBox.Show(text,"EquityFlow",MessageBoxButton.OK,MessageBoxImage.Warning);
-    public static void Info(string text,string title="EquityFlow")=>MessageBox.Show(text,Label(title),MessageBoxButton.OK,MessageBoxImage.Information);
-    public static bool Yes(string text,string title="Confirm changes")=>MessageBox.Show(text,Label(title),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
-    public static ComboBox Pick(IEnumerable<string> options,string? current=null,double width=double.NaN,Action<string>? change=null)
+    public static void Error(string text)=>MessageBox.Show(Message(text),"EquityFlow",MessageBoxButton.OK,MessageBoxImage.Warning);
+    public static void Info(string text,string title="EquityFlow")=>MessageBox.Show(Message(text),Label(title),MessageBoxButton.OK,MessageBoxImage.Information);
+    public static bool Yes(string text,string title="Confirm changes")=>MessageBox.Show(Message(text),Label(title),MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes;
+    public static ComboBox Pick(IEnumerable<string> options,string? current=null,double width=double.NaN,Action<string>? change=null,bool localize=true)
     {
         var c=new ComboBox{Width=width,ItemsSource=options.ToArray(),SelectedValue=current};
         if(c.SelectedIndex<0)c.SelectedIndex=0;
+        if(Sinhala && localize)SinhalaCell.Bind(c);
         if(change!=null)c.SelectionChanged+=(_,_)=>{if(c.SelectedItem is string s)Guard(()=>change(s));};
         return c;
     }
@@ -82,9 +88,15 @@ public static class UI
             var t=Nullable.GetUnderlyingType(p.PropertyType)??p.PropertyType;
             var number=t==typeof(decimal)||t==typeof(int);
             var b=new Binding(p.Name){TargetNullValue="—",StringFormat=t==typeof(decimal)?"{0:#,##0.00########}":t==typeof(DateTime)?"{0:yyyy-MM-dd HH:mm}":null};
+            if(Sinhala && SinhalaCell.HasLabels(t,p.Name))
+            {
+                b.Converter=SinhalaCell.Instance;
+                b.ConverterParameter=p.Name;
+                b.Mode=BindingMode.OneWay;
+            }
             var style=new Style(typeof(TextBlock));
             if(number)style.Setters.Add(new Setter(TextBlock.TextAlignmentProperty,TextAlignment.Right));
-            var col=new DataGridTextColumn{Header=Label(Title(p.Name)),Binding=b,ElementStyle=style,MinWidth=76,MaxWidth=480,Width=DataGridLength.Auto,SortMemberPath=p.Name};
+            var col=new DataGridTextColumn{Header=Heading(p.Name),Binding=b,ElementStyle=style,MinWidth=76,MaxWidth=480,Width=DataGridLength.Auto,SortMemberPath=p.Name};
             g.Columns.Add(col);
         }
         if(select!=null)
@@ -120,24 +132,27 @@ public class Form : Window
     public void Note(string message)=>Add(Txt(message,13,"Soft").Gap(bottom:10));
     public T Field<T>(string label,T c) where T:Control
     {
-        Fields[label]=c;AutomationProperties.SetName(c,label);
-        Add(Txt(label,12,"Soft",true).Gap(bottom:4));Add(c.Gap(bottom:11));return c;
+        Fields[label]=c;
+        string caption=label is "Open" or "Close"?Heading(label):Label(label);
+        AutomationProperties.SetName(c,caption);
+        Add(Txt(caption,12,"Soft",true).Gap(bottom:4));Add(c.Gap(bottom:11));return c;
     }
     public TextBox Text(string key,object? val=null,bool multi=false)
         =>Field(key,new TextBox{Text=val is DateTime d?d.ToString("yyyy-MM-dd HH:mm:ss"):val?.ToString()??"",AcceptsReturn=multi,TextWrapping=multi?TextWrapping.Wrap:TextWrapping.NoWrap,
             VerticalScrollBarVisibility=multi?ScrollBarVisibility.Auto:ScrollBarVisibility.Hidden,MinHeight=multi?82:35,MaxHeight=multi?168:35});
-    public ComboBox Choice(string key,IEnumerable<string> options,string? val=null)=>Field(key,Pick(options,val));
+    public ComboBox Choice(string key,IEnumerable<string> options,string? val=null)
+        =>Field(key,Pick(options,val,localize:key is not ("Portfolio" or "Broker account" or "To account")));
     public PasswordBox Secret(string key)=>Field(key,new PasswordBox{Padding=new(8),MinHeight=35,Background=B("Card"),Foreground=B("Ink"),CaretBrush=B("Accent")});
     public string S(string key,string fallback="")=>Fields.GetValueOrDefault(key) switch{TextBox t=>t.Text.Trim(),ComboBox c=>c.SelectedItem?.ToString()??fallback,PasswordBox p=>p.Password,_=>fallback};
-    public string Required(string key)=>S(key).Length>0?S(key):throw new ArgumentException($"Enter {key}.");
+    public string Required(string key)=>S(key).Length>0?S(key):throw new ArgumentException(Sinhala?$"‘{Label(key)}’ සඳහා අගයක් ඇතුළත් කරන්න.":$"Enter {key}.");
     public decimal N(string key,decimal? fallback=null)
     {
         if(S(key)==""&&fallback.HasValue)return fallback.Value;
-        return decimal.TryParse(S(key),NumberStyles.AllowDecimalPoint|NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out var n)?n:throw new ArgumentException($"Enter a number for {key} using a decimal point.");
+        return decimal.TryParse(S(key),NumberStyles.AllowDecimalPoint|NumberStyles.AllowLeadingSign,CultureInfo.InvariantCulture,out var n)?n:throw new ArgumentException(Sinhala?$"‘{Heading(key)}’ සඳහා සංඛ්‍යාවක් ඇතුළත් කරන්න. දශම සඳහා තිතක් යොදන්න.":$"Enter a number for {key} using a decimal point.");
     }
     public decimal? Opt(string key)=>S(key)==""?null:N(key);
     public DateTime? When(string key)=>S(key)==""?null:Date(key);
-    public DateTime Date(string key)=>DateTime.TryParseExact(S(key),["yyyy-MM-dd","yyyy-MM-dd HH:mm","yyyy-MM-dd HH:mm:ss"],CultureInfo.InvariantCulture,DateTimeStyles.None,out var d)?d:throw new ArgumentException($"Use yyyy-MM-dd or yyyy-MM-dd HH:mm:ss for {key}.");
+    public DateTime Date(string key)=>DateTime.TryParseExact(S(key),["yyyy-MM-dd","yyyy-MM-dd HH:mm","yyyy-MM-dd HH:mm:ss"],CultureInfo.InvariantCulture,DateTimeStyles.None,out var d)?d:throw new ArgumentException(Sinhala?$"‘{Label(key)}’ සඳහා yyyy-MM-dd හෝ yyyy-MM-dd HH:mm:ss ආකෘතිය යොදන්න.":$"Use yyyy-MM-dd or yyyy-MM-dd HH:mm:ss for {key}.");
     public void File(string path)
     {
         var f=Text("Attachment",path);Add(Btn("Browse…",()=>f.Text=OpenFile()??f.Text));
@@ -145,7 +160,7 @@ public class Form : Window
     public bool Run(Func<bool>? submit=null,string button="Save")
     {
         if(submit!=null)Footer.Children.Add(Btn(button,()=>{
-           try{if(submit())DialogResult=true;}catch(Exception e){error.Text=e.Message;}
+           try{if(submit())DialogResult=true;}catch(Exception e){error.Text=Message(e.Message);}
         },true));
         Footer.Children.Add(Btn(submit==null?"Close":"Cancel",Close));
         return ShowDialog()==true;

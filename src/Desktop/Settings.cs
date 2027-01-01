@@ -14,7 +14,7 @@ public partial class Shell
         }));
         Setting("Notifications",Pick(["In app","Desktop"],vm.Get("Notifications","In app"),175,s=>vm.Set("Notifications",s)));
         var behavior=Col(H("Accounting & startup"));
-        behavior.Children.Add(Txt("Cost basis    •    "+vm.Method,14,"Soft").Gap(bottom:10));
+        behavior.Children.Add(Txt(Label("Cost basis")+"    •    "+Label(vm.Method.ToString()),14,"Soft").Gap(bottom:10));
         behavior.Children.Add(Bar(Btn("Preview method change",ChangeMethod),Btn("Fee schedules",()=>Go(3))).Gap(bottom:8));
         behavior.Children.Add(Txt("Start on",12,"Soft").Gap(bottom:4));
         behavior.Children.Add(Pick(pages,vm.Get("Startup","0") is string v&&int.TryParse(v,out int i)&&i>=0&&i<pages.Length?pages[i]:pages[0],double.NaN,s=>vm.Set("Startup",Array.IndexOf(pages,s).ToString())).Gap(bottom:12));
@@ -26,10 +26,10 @@ public partial class Shell
             Card(Col(H("Privacy & services"),Bar(Btn("App lock",PrivacySettings),Btn("Lock now",LockNow),Btn("Backup & database",()=>Go(18)),Btn("Price feed",FeedSettings),Btn("AI provider",AssistantSettings),
             Btn("OCR engine",()=>{
                 string? file=OpenFile("Tesseract|tesseract.exe");
-                if(file!=null&&Yes("Allow EquityFlow to run this local OCR engine on selected documents?\n"+file))vm.Store.SetSecret("OCR",file);
+                if(file!=null&&Yes(L("Allow EquityFlow to run this local OCR engine on selected documents?","තෝරාගත් ලේඛන සඳහා මෙම පරිගණකයේ OCR යෙදුම ක්‍රියාත්මක කිරීමට අවසර දෙන්නද?")+"\n"+file))vm.Store.SetSecret("OCR",file);
             }),Btn("Disable OCR",()=>{vm.Store.SetSecret("OCR","");Info("Local OCR disabled.");})),
-            Txt("Data   •   "+vm.Store.DatabasePath,12,"Soft").Gap(top:10))).Gap(bottom:15),
-            Card(Col(H("About EquityFlow"),Txt("Version 1.0.0   •   Windows x64   •   Personal equity ledger",14,"Soft"),
+            Txt(Label("Data")+"   •   "+vm.Store.DatabasePath,12,"Soft").Gap(top:10))).Gap(bottom:15),
+            Card(Col(H("About EquityFlow"),Txt($"{L("Version","අනුවාදය")} {typeof(Shell).Assembly.GetName().Version?.ToString(3)}   •   Windows x64   •   {L("Personal equity ledger","පුද්ගලික කොටස් ආයෝජන ලෙජරය")}",14,"Soft"),
             Txt("Ctrl D   Dashboard      Ctrl K   Search      Ctrl N   New trade      Ctrl I   Import      Ctrl L   Lock",13,"Soft").Gap(0,10,0,10),
             Txt("Microsoft .NET, CommunityToolkit.Mvvm, OxyPlot, Open XML SDK and PDFsharp (MIT). PdfPig (Apache 2.0). Microsoft.Data.Sqlite with SQLite3 Multiple Ciphers. See the bundled notices for third-party licenses.",12,"Soft"))));
     }
@@ -37,14 +37,14 @@ public partial class Shell
     {
         var next=vm.Method==Method.FIFO?Method.WeightedAverage:Method.FIFO;
         Engine.Validate(book,next);
-        var f=new Form(this,"Change cost basis to "+next,750,610);
+        var f=new Form(this,L("Change cost basis to ","පිරිවැය ක්‍රමය වෙනස් කිරීම    •    ")+Label(next.ToString()),750,610);
         f.Note("The method applies across all portfolios and brokers. Historical balances will be recalculated. Actual fees, prices and cash records are preserved.");
         var rows=book.Portfolios.Select(p=>{
             Snapshot Get(Method m)=>Engine.Calculate(book,DateTime.Today,p.Id,null,m,p.Virtual);
             var a=Get(vm.Method);var b=Get(next);
             return new{p.Name,Simulation=p.Virtual,Before=a.Cost,After=b.Cost,RealizedBefore=a.Realized,RealizedAfter=b.Realized};});
         f.Add(GridList("All accounts today",rows,filter:false));
-        if(f.Run(()=>{if(!Yes($"Apply {next} to all real and simulated portfolios?"))return false;vm.Set("Method",next.ToString());vm.Refresh();return true;},"Recalculate"))Render();
+        if(f.Run(()=>{if(!Yes(L($"Apply {next} to all real and simulated portfolios?",$"සියලු සැබෑ හා අතථ්‍ය කළඹ සඳහා {Label(next.ToString())} ක්‍රමය යොදන්නද?")))return false;vm.Set("Method",next.ToString());vm.Refresh();return true;},"Recalculate"))Render();
     }
     void Widgets()
     {

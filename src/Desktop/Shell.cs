@@ -62,7 +62,7 @@ public partial class Shell : Window
         var tools=Bar();
         if(vm.Page is 0 or 1 or 2 or 4 or 5 or 6 or 10 or 16)
         {
-            tools.Children.Add(Btn(vm.Range=="Custom"?vm.Day(vm.From)+"  –  "+vm.Day(vm.AsOf):L("Date range","කාලය")+"   ·   "+vm.Range,Dates,false,"Portfolio as of the end date. Reports and charts use the full range."));
+            tools.Children.Add(Btn(vm.Range=="Custom"?vm.Day(vm.From)+"  –  "+vm.Day(vm.AsOf):L("Date range","කාලය")+"   ·   "+Label(vm.Range),Dates,false,"Portfolio as of the end date. Reports and charts use the full range."));
         }
         if(vm.Page is 0 or 1 or 2)tools.Children.Add(Btn(L("＋  New trade","＋  ගනුදෙනුවක්"),()=>Trade(),true,"Ctrl+N"));
         p.Children.Add(Pair(Col(Txt(PageName(vm.Page),25,"Ink",true),sub),tools.Gap(top:6)).Gap(bottom:18));
@@ -131,9 +131,9 @@ public partial class Shell : Window
     FrameworkElement Header()
     {
         var select=Pick((vm.Paper?Enumerable.Empty<string>():[vm.Port(null)]).Concat(vm.Portfolios.Select(x=>x.Name)),vm.Port(vm.P),163,
-            name=>{vm.P=vm.Portfolios.Find(x=>x.Name==name)?.Id;vm.Refresh();Render();});
+            name=>{vm.P=vm.Portfolios.Find(x=>x.Name==name)?.Id;vm.Refresh();Render();},localize:false);
         var account=Pick(new[]{vm.Broker(null)}.Concat(book.Accounts.Select(x=>x.Name)),vm.Broker(vm.A),163,
-            name=>{vm.A=book.Accounts.Find(x=>x.Name==name)?.Id;vm.Refresh();Render();});
+            name=>{vm.A=book.Accounts.Find(x=>x.Name==name)?.Id;vm.Refresh();Render();},localize:false);
         var search=Btn("",Search,false,"Ctrl+K").Gap(right:14);search.Content=Row(Glyph("\uE721"),Txt(L("Search","සොයන්න")+"      Ctrl K",12,"Soft").Gap(8));
         var bell=Btn("",()=>Go(15),false,PageName(15)).Gap();bell.Content=Glyph("\uEA8F",vm.Items("Notification").Any(x=>!x.Disabled)?"Accent":"Soft");
         var l=Row(Glyph("\uE8B7","Accent",19).Gap(right:11),select,account.Gap(10));
@@ -161,7 +161,7 @@ public partial class Shell : Window
         var prop=typeof(T).GetProperties().Where(x=>x.Name!="_").ToArray();
         var grid=Table(items,height,action);
         string key="Table."+string.Join(".",prop.Select(x=>x.Name));
-        var filterBox=new TextBox{Text=temporary.GetValueOrDefault(key,vm.Get(key+".filter")),ToolTip="Filter by any field",Width=148};
+        var filterBox=new TextBox{Text=temporary.GetValueOrDefault(key,vm.Get(key+".filter")),ToolTip=Label("Filter by any field"),Width=148};
         var count=Txt("",12,"Soft");
         void Apply()
         {
@@ -240,7 +240,7 @@ public partial class Shell : Window
         {
             var found=rows.Where(r=>(r.Type+" "+r.Text).Contains(query.Text,StringComparison.OrdinalIgnoreCase)).Take(100).ToArray();
             result.Children.Clear();if(found.Length==0)result.Children.Add(Txt("No matches.",13,"Soft"));
-            foreach(var row in found)result.Children.Add(Btn(row.Type+"   ·   "+row.Text[..Math.Min(72,row.Text.Length)],()=>{f.Close();row.Open();}));
+            foreach(var row in found)result.Children.Add(Btn(Label(row.Type)+"   ·   "+row.Text[..Math.Min(72,row.Text.Length)],()=>{f.Close();row.Open();}));
         }
         query.TextChanged+=(_,_)=>Update();f.Loaded+=(_,_)=>query.Focus();Update();f.Run();
     }
