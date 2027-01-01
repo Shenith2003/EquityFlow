@@ -1,5 +1,7 @@
 # Start with an empty portfolio
 
+The steps below apply to **Local mode**. In [Cloud mode](GoogleSetup.md) the app checks your current encrypted Drive revision, requires the PIN if set and asks for typed confirmation before saving a new empty book. Export the prior cloud version for long-term recovery.
+
 Use **Settings → Clear all portfolio data** to start over in the current database. This affects **every real and simulated portfolio and every broker account**, even when the dashboard shows only one account or date range.
 
 1. Finish any running backup or price refresh. Review the database path and record counts.

@@ -7,6 +7,9 @@ public partial class Shell
     GoogleDrive? accountDrive;
     TextBlock? cloudStatus;
     string quota="";
+    bool driveChecking;
+    DateTime nextDriveCheck;
+    readonly CancellationTokenSource driveLifetime=new();
     internal bool ReopenAfterSwitch {get;private set;}
     CloudSession Vault=>vm.Store.Cloud??throw new InvalidOperationException("Connect to Drive first.");
     bool Pending=>vm.Store.HasPendingChanges;
@@ -18,6 +21,9 @@ public partial class Shell
     {
         accountDrive=drive;
         if(!vm.Store.IsCloud)return;
+        nextDriveCheck=DateTime.UtcNow.AddMinutes(5);
+        Closed+=(_,_)=>driveLifetime.Cancel();
+        timer.Tick+=(_,_)=>CheckOtherDevices();
         vm.Store.WaitForSave=save=>{
             if(!Dispatcher.CheckAccess()){save().GetAwaiter().GetResult();return;}
             Window owner=Application.Current.Windows.OfType<Window>().LastOrDefault(w=>w.IsActive && w.IsVisible)??this;
@@ -36,6 +42,32 @@ public partial class Shell
         };
     }
 
+    bool DriveIdle()=>IsActive && IsEnabled && IsVisible && !SessionLocked && !Pending && !vm.Store.IsSaving &&
+        !fetching && !checkingRelease && !OwnedWindows.Cast<Window>().Any(w=>w.IsVisible);
+    async void CheckOtherDevices()
+    {
+        if(driveChecking || DateTime.UtcNow<nextDriveCheck || !DriveIdle())return;
+        driveChecking=true;nextDriveCheck=DateTime.UtcNow.AddMinutes(5);
+        var previous=Vault.CurrentRevision;
+        try
+        {
+            using var timeout=CancellationTokenSource.CreateLinkedTokenSource(driveLifetime.Token);
+            timeout.CancelAfter(TimeSpan.FromSeconds(40));
+            var versions=await Vault.HistoryAsync(timeout.Token);
+            if(!DriveIdle()||Vault.CurrentRevision!=previous)return;
+            var heads=versions.Where(r=>r.IsHead).ToList();
+            if(heads.Count==1 && heads[0].Id!=previous)SyncDrive();
+            else if(heads.Count!=1 && cloudStatus!=null){
+                cloudStatus.Text=L("Review changes on Drive • Sync now","Drive වෙනස්කම් පරීක්ෂා කරන්න");
+                cloudStatus.Foreground=B("Warning");
+            }
+            else if(cloudStatus!=null){cloudStatus.Text=SyncLabel;cloudStatus.Foreground=B("Accent");}
+        }
+        catch(Exception e){
+            if(DriveIdle() && cloudStatus!=null){cloudStatus.Text=Store.SafeCloudMessage(e);cloudStatus.Foreground=B("Warning");}
+        }
+        finally{driveChecking=false;}
+    }
     FrameworkElement DriveBar()
     {
         cloudStatus=Txt(SyncLabel,12,Pending||vm.Store.SyncError!=""?"Bad":"Accent",true);
@@ -84,7 +116,7 @@ public partial class Shell
             try{DriveAccess.Work(this,L("Signing out…","ඉවත් වෙමින්…"),async ct=>{await accountDrive.SignOutAsync(ct);return true;},false);}
             catch(CloudException e){Error(e.Message);}
         }
-        DriveAccess.Mode=mode=="Local"&&!Store.HasLocalProfile?"Drive":mode=="Local"?"Local":"Drive";
+        DriveAccess.Mode=mode;
         DriveAccess.Sinhala=vm.IsSi;
         ReopenAfterSwitch=true;
         Close();

@@ -201,7 +201,8 @@ public partial class Shell
     string? BackgroundRead(string file)
     {
         string? result = null;
-        string ocr = vm.Store.GetSecret("OCR");
+        string ocr = vm.Store.IsCloud && Path.GetExtension(file).Equals(".pdf",StringComparison.OrdinalIgnoreCase)
+            ? "" : vm.Store.GetSecret("OCR");
         var loading = new Form(this,L("Reading locally","දේශීයව කියවමින්"),460,205);
         loading.Add(new ProgressBar { IsIndeterminate=true, Height=4 });
         loading.Loaded += async (_,_) =>

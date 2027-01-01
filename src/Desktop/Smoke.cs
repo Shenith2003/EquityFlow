@@ -74,10 +74,63 @@ public partial class Shell
             vm.Set("Favorite.TEST","yes");favoritesOnly=true;
             vm.Load();Go(6);UpdateLayout();
             if(!Favorite("TEST"))throw new InvalidOperationException("Favorite did not persist.");
+            if(ManagedRows().Count(x=>x._ is Entry)!=3)throw new InvalidOperationException("Manage records missed ledger entries.");
+            await VerifyDriveUI(root);
+            File.AppendAllText(log,"Manage records, cloud settings, in-memory save, failure and retry verified\n");
             File.AppendAllText(log,"Simulation and consolidation verified\nPASS\n");
             Application.Current.Shutdown(0);
         }catch(Exception e){File.WriteAllText("smoke-error.log",e.ToString());Application.Current.Shutdown(2);}
     }
+    sealed class SmokeRemote : ICloudRemote
+    {
+        public string AccountId=>"synthetic-ui-only";
+        readonly Dictionary<string,(string Name,byte[] Data)> files=[];
+        public bool Offline;
+        public Task<IReadOnlyList<RemoteObject>> ListAsync(CancellationToken ct)
+        {
+            if(Offline)throw new IOException("Synthetic offline test");
+            return Task.FromResult<IReadOnlyList<RemoteObject>>(files.Select(x=>new RemoteObject(x.Key,x.Value.Name,x.Value.Data.Length)).ToArray());
+        }
+        public Task<byte[]> ReadAsync(string id,CancellationToken ct)=>Task.FromResult(files[id].Data.ToArray());
+        public Task<string> CreateAsync(string name,byte[] data,CancellationToken ct)
+        {
+            string id=Guid.NewGuid().ToString("N");files.Add(id,(name,data.ToArray()));return Task.FromResult(id);
+        }
+        public Task DeleteAsync(string id,CancellationToken ct){files.Remove(id);return Task.CompletedTask;}
+    }
+    async Task VerifyDriveUI(string root)
+    {
+        DriveAccess.Start(out _,f=>{
+            var cover=new RenderTargetBitmap((int)f.ActualWidth,(int)f.ActualHeight,96,96,PixelFormats.Pbgra32);
+            cover.Render(f);var image=new PngBitmapEncoder();image.Frames.Add(BitmapFrame.Create(cover));
+            using var output=File.Create(Path.Combine(root,"Welcome.png"));image.Save(output);
+        });
+        var fake=new SmokeRemote();
+        using var session=new CloudSession(fake,Guid.NewGuid().ToString());
+        await session.OpenAsync(default);
+        using var store=Store.NewDrive(session);
+        var model=new Workspace(store);
+        model.Load(true);model.Page=19;
+        var window=new Shell(model){Width=1366,Height=720};
+        window.AttachDrive(null);
+        window.Show();
+        await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
+        model.Save(new Item("Journal","Test record"));
+        fake.Offline=true;
+        try{model.Save(new Item("Journal","Retry record"));throw new InvalidOperationException("False acknowledgement.");}
+        catch(CloudException)when(store.HasPendingChanges){}
+        fake.Offline=false;
+        window.SyncDrive();
+        if(store.HasPendingChanges||model.Data.Items.Count!=2)throw new InvalidOperationException("Cloud retry failed.");
+        window.Go(18);await Task.Delay(230);
+        window.UpdateLayout();
+        var bmp=new RenderTargetBitmap((int)window.ActualWidth,(int)window.ActualHeight,96,96,PixelFormats.Pbgra32);
+        bmp.Render(window);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
+        using(var stream=File.Create(Path.Combine(root,"Cloud.png")))png.Save(stream);
+        model.Set("Language","සිංහල");window.Go(19);window.UpdateLayout();
+        window.Close();
+    }
+
     async Task VerifyFullScreen()
     {
         void Press(Key key)

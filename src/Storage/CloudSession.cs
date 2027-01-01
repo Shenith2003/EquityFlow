@@ -53,6 +53,7 @@ public sealed partial class CloudSession : IDisposable
 
     public string AccountId { get; }
     public bool Pending => pending != null;
+    public string? CurrentRevision=>current;
     public bool HasPendingChanges => Pending;
     public DateTime? LastSyncUtc { get; private set; }
     public bool CleanupDeferred { get; private set; }

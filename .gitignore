@@ -45,4 +45,3 @@ google*.json
 *token*.json
 *.dpapi
 *.oauth
-*.efcloud

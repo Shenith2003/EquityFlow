@@ -98,7 +98,8 @@ public partial class Shell
         if (!setup.Run(() => true, L("Read and validate","කියවා පරීක්ෂා කරන්න"))) return;
         bool bank = setup.S(L("When dividend destination is absent","ලාභාංශ ගිණුම සඳහන් වී නැති විට")) == "Bank";
         var original = book;
-        string? ocr = vm.Store.GetSecret("OCR");
+        string? ocr = vm.Store.IsCloud && string.Equals(Path.GetExtension(path),".pdf",StringComparison.OrdinalIgnoreCase)
+            ? null : vm.Store.GetSecret("OCR");
         var plan = ReadDocument(this, file, () => path != null
             ? Importer.Preview(path, original, p, a, bank, ocr)
             : Importer.FromText(text ?? "", original, p, a, bank));

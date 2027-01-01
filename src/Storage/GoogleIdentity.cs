@@ -19,6 +19,7 @@ public sealed partial class GoogleDrive : ICloudRemote, IDisposable
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"EquityFlow","Google"));
     public static bool Configured => Desktop.Configured;
     public static bool HasSession => Desktop.HasSession;
+    public static void ForgetOnDevice()=>Desktop.ForgetOnDevice();
     public static void Configure(string jsonFilePath) => Desktop.Configure(jsonFilePath);
     public static Task<GoogleDrive> SignInAsync(bool switchAccount, CancellationToken ct) =>
         Desktop.ConnectAsync(switchAccount, ct);
@@ -167,6 +168,14 @@ internal sealed class GoogleIdentity
     }
     internal bool Configured => File.Exists(Path.Combine(folder,ClientName));
     internal bool HasSession => Configured && File.Exists(Path.Combine(folder,SessionName));
+    internal void ForgetOnDevice()
+    {
+        lock(vault)
+        {
+            var file=Path.Combine(folder,SessionName);
+            if(File.Exists(file))File.Delete(file);
+        }
+    }
 
     static byte[] Purpose(string name) => Encoding.UTF8.GetBytes("EquityFlow/Google/v1/" + name);
     T Read<T>(string name)

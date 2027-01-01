@@ -1,6 +1,12 @@
 # Using EquityFlow
 
+**Windows x64 · 1.2.0** &nbsp; [Google setup and recovery](https://github.com/Shenith2003/EquityFlow/blob/main/docs/GoogleSetup.md) · [Installation](https://github.com/Shenith2003/EquityFlow/blob/main/docs/Installation.md)
+
 ## සිංහලෙන් ආරම්භ කරමු
+
+නව පරිගණකයක පළමු තිරයෙන් Google Drive හෝ දේශීය ගබඩාව තෝරන්න. දැනට අන්තර්ජාලය නැතිව වැඩ කිරීමට **Use local mode on this PC** තෝරන්න. පසුව **Settings → Cloud & account → Migrate this book** මගින් දත්ත රැගෙන යා හැකියි. Drive භාවිතයට Google OAuth සැකසුම හා වෙනම මුරවැකියක් අවශ්‍යයි. මුරවැකිය නැති වුවහොත් දත්ත නැවත ලබාගත නොහැක. **Pending** පෙන්වන විට වැඩසටහන වසා නොදමා **Sync now** යොදන්න.
+
+**F11** මගින් පූර්ණ තිරය ලබාගන්න. පෙර ප්‍රමාණයට යාමට **Esc** හෝ **F11** ඔබන්න. වාර්තා සෙවීමට, වෙනස් කිරීමට හෝ මැකීමට **Ctrl M** භාවිත කරන්න. සියලුම කළඹ හිස් කිරීමට පෙර **Settings** තුළින් උපස්ථයක් තහවුරු කළ යුතුයි.
 
 1. **Settings** තුළ භාෂාව **සිංහල** ලෙස තෝරන්න. ඉහළ තීරුවේ එක් ආයෝජන කළඹක් හා ඔබේ තැරැව් ගිණුම තෝරන්න. නව ගොනුවක් ආනයනයට පෙර පවතින දත්තවල උපස්ථ පිටපතක් සුරකින්න.
 2. **Ctrl I** ඔබා **ගොනුව තෝරන්න** මගින් මුල් Stock Overview ගොනුව විවෘත කරන්න. ලාභාංශ ලැබුණු ගිණුම තෝරන්න. තැන්පතු, කොටස් ප්‍රමාණ, කොමිස් ගාස්තු හා අවසාන ශේෂය මුල් වාර්තාව සමඟ සසඳා තහවුරු කරන්න. එකම ගනුදෙනුව නැවත අතින් ඇතුළත් නොකරන්න.
@@ -8,6 +14,24 @@
 4. **Ctrl D** මගින් ප්‍රධාන පිටුව බලන්න. මිලක් නොමැති කොටසක වෙළෙඳපොළ අගය ශුන්‍යයක් ලෙස නොසලකන්න. පැරණි මිලක් භාවිත වන විට එහි දිනය පරීක්ෂා කරන්න.
 5. **MoneyFlow ⇄** මගින් මුදල් මාරු සිදු වූ වාර්තා හුවමාරු කළ හැක. ගිණුම් දෙක, දිනය හා මුදල පරීක්ෂා කර තෝරාගත් පේළි පමණක් තහවුරු කරන්න. වැඩසටහන් දෙක ස්වයංක්‍රීයව දත්ත හුවමාරු කරන්නේ නැහැ.
 6. වැඩ අවසන් වූ පසු මුරපදයකින් ආරක්ෂා කළ උපස්ථයක් වෙනත් තැනක සුරකින්න. වාර්තා ලෙස සුරකින PDF, CSV හා Excel ගොනුවලට එම ආරක්ෂාව ලැබෙන්නේ නැහැ.
+
+## Choose storage and set up Google
+
+**Local mode** uses a separate encrypted book on this Windows account. It supports offline work, encrypted backups and manual prices. Existing local books remain in place. **Cloud mode** is offered first for new users. Each change requires confirmation from your own Drive. The live database is in memory. Keep the window open if a change is pending. Reconnect, check quota and choose **Sync now**. Review any conflicting versions before choosing which complete book to keep.
+
+1. Create a dedicated EquityFlow project at [Google Cloud Console](https://console.cloud.google.com/projectcreate) without paid billing. Enable Google Drive API. Set up Google Auth Platform branding, choose the appropriate audience and register the test user's email while testing.
+2. Under Data Access include only openid, email and `https://www.googleapis.com/auth/drive.appdata`. Create an OAuth **Desktop app** client and download its JSON. Keep it private and use the same project and client on each PC.
+3. Choose **Configure Google** in the welcome window. Select the desktop JSON and sign in through the system browser. Confirm the email address and use an independent passphrase of at least 12 characters. Keep a recovery copy of the passphrase. There is no reset service.
+4. For a new user, create an empty book. To move existing data, open the original local book first and choose **Settings → Cloud & account → Migrate this book**. Review the account, dates, balances and checksum before authorizing upload. An existing Drive book cannot be replaced through migration. The original local book remains independent.
+5. **Backup & restore → Review versions** lists the current Drive book and up to 12 prior versions. Export a selected encrypted archive to a new `.efcloud` file or preview a restore. Use the same account and passphrase to open the book on another PC. Local PINs, API keys and linked documents stay on the original device.
+
+## Updates, display and record management
+
+Choose your program directory in Setup. After opening the book, the app checks GitHub for stable versions. Confirm the installer only when ready. Local updates first create and check a recovery copy. Cloud updates require verification against Drive. Your database and key stay separate from the program folder. **Settings → Application updates** controls automatic checks and manual checking.
+
+**F11** toggles full screen on the current monitor. Press **Esc** to restore your previous window. **Ctrl M** or **Settings → Manage records** opens the searchable record list. Choose the real or simulated portfolio first. Select an item and choose **Edit** or **Delete**. Review the effect on balances. Resolve dependent entries before removing a parent. Removing a migration report leaves its transactions intact. A single-record deletion remains in the audit trail.
+
+**Clear all portfolio data** affects all portfolios in the active book. It requires typed confirmation. Local mode requires a new verified encrypted backup. Cloud mode verifies the existing version and retains prior versions temporarily. Export a backup before clearing for longer retention. An empty book starts with one portfolio and account. Separate backup files, attachments and other storage modes are unaffected.
 
 ## Start with a real account
 

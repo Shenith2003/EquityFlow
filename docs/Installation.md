@@ -3,7 +3,7 @@
 ## Windows x64
 
 1. Use the local `artifacts/EquityFlow-Setup-x64.msi`. The build is unsigned. Check the publisher and source of any copy before installing it. Compare the installer hash with the locally produced `artifacts/SHA256SUMS.txt` if needed.
-2. Run the MSI for your Windows account. The destination is `%LOCALAPPDATA%\Programs\EquityFlow`. Launch **EquityFlow** from Start. The standalone EXE in `artifacts/win-x64` uses the same data folder and needs no separate .NET runtime installation.
+2. Run the MSI for your Windows account. Select **Continue**. The default is `%LOCALAPPDATA%\Programs\EquityFlow`. Choose **Browse** or edit the location to select a dedicated writable folder on a local drive. Keep program files separate from the database and backups. Review the path and select **Install**. Launch **EquityFlow** from Start. The standalone EXE in `artifacts/win-x64` uses the same profile and needs no separate .NET runtime installation.
 3. Use **Settings** to choose theme, language, format and default accounts. Choose **Backup & restore** to confirm the database location and set a password-protected automatic backup. Backups run during open sessions.
 4. Review the [migration guide](Migration.md) before posting imported records. Verify the dividend destination and the broker cash balance. The original workbook remains outside the app.
 
@@ -15,6 +15,10 @@ rtk proxy artifacts\win-x64\EquityFlow.exe
 ```
 
 Choose one launch method. The program allows one normal instance per Windows session. Close it before upgrading. The installer has no ownership of portfolio databases or backup files. Use Windows Installed apps to remove the program. Do not remove the data folder or its key when updating.
+
+To upgrade from 1.0 or 1.1, make a portable backup first, close EquityFlow and run the 1.2.0 MSI as the same Windows user. Check About and confirm the selected account and ledger totals after reopening. For subsequent versions use [application updates](Updates.md). See [installer tests](InstallerTesting.md) for lifecycle checks and signing.
+
+Choose [Google Drive](GoogleSetup.md) on the welcome screen or select local storage for offline use. No OAuth client or paid service is bundled. Existing local users can migrate from Settings after reviewing the destination and data.
 
 ## Recover or move data
 

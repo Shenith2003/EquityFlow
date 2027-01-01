@@ -73,11 +73,11 @@ internal static class DriveAccess
         }finally{password.Clear();repeat.Clear();}
     }
 
-    internal static Store? Start(out GoogleDrive? connected)
+    internal static Store? Start(out GoogleDrive? connected,Action<Form>? preview=null)
     {
         connected=null;
-        if(Mode=="Local" && Store.HasLocalProfile)return new Store();
-        Theme("System");UI.Sinhala=Sinhala;
+        if(preview==null && Mode=="Local")return new Store();
+        Theme(preview==null?"System":"Light");UI.Sinhala=preview==null&&Sinhala;
         bool again;
         do{
             again=false;
@@ -108,19 +108,31 @@ internal static class DriveAccess
                 }
                 finally{if(data!=null)CryptographicOperations.ZeroMemory(data);if(selected==null)session.Dispose();}
             }
-            var primary=Btn(GoogleDrive.HasSession?T("Continue with Google","Google සමඟ ඉදිරියට"):T("Sign in with Google","Google සමඟ පිවිසෙන්න"),()=>Open(false),true);
+            bool switching=preview==null&&Mode=="Switch";
+            bool signedIn=preview==null&&GoogleDrive.HasSession;
+            var primary=Btn(switching?T("Select Google account","Google ගිණුම තෝරන්න"):signedIn?T("Continue with Google","Google සමඟ ඉදිරියට"):T("Sign in with Google","Google සමඟ පිවිසෙන්න"),()=>Open(switching),true);
             primary.IsDefault=true;
             f.Add(Bar(primary,Btn(T("Use another account","වෙනත් ගිණුමක්"),()=>Open(true))).Gap(bottom:9));
-            f.Note(GoogleDrive.Configured?T("EquityFlow desktop client configured.","Google සැකසුම සූදානම්.") :
+            f.Note(preview==null&&GoogleDrive.Configured?T("EquityFlow desktop client configured.","Google සැකසුම සූදානම්.") :
                 T("First time? Import the OAuth Desktop JSON for your EquityFlow project. See Google setup in the user guide.",
                 "පළමුව EquityFlow සඳහා Google OAuth Desktop JSON ගොනුව තෝරන්න. පරිශීලක මාර්ගෝපදේශයේ උපදෙස් බලන්න."));
-            f.Add(Bar(Btn(T("Configure Google…","Google සකසන්න…"),()=>{Configure();again=true;f.Close();}),
-                Btn(UI.Sinhala?"English":"සිංහල",()=>{UI.Sinhala=Sinhala=!UI.Sinhala;again=true;f.Close();})).Gap(bottom:12));
+            var options=Bar(Btn(T("Configure Google…","Google සකසන්න…"),()=>{Configure();again=true;f.Close();}),
+                Btn(UI.Sinhala?"English":"සිංහල",()=>{UI.Sinhala=Sinhala=!UI.Sinhala;again=true;f.Close();}));
+            if(signedIn)options.Children.Add(Btn(T("Forget login","පිවිසුම ඉවත් කරන්න"),()=>{
+                if(!Yes(T("Forget this PC's saved Google login? To revoke access as well, remove EquityFlow in Google Account connections.",
+                    "මේ පරිගණකයේ Google පිවිසුම ඉවත් කරන්නද? Google ගිණුමේ අවසර වෙනම ඉවත් කළ හැකියි.")))return;
+                GoogleDrive.ForgetOnDevice();again=true;f.Close();
+            }));
+            f.Add(options.Gap(bottom:12));
             f.Note(T("Offline mode keeps a separate encrypted database on this PC. Existing users can open it and migrate from Settings.",
                 "අන්තර්ජාලය නැතිව භාවිතයට වෙනම සංකේතනය කළ දත්ත ගබඩාවක් මෙම පරිගණකයේ තබයි. සැකසුම් හරහා එය Drive වෙත ගෙන යා හැකියි."));
-            f.Add(Btn(Store.HasLocalProfile?T("Open existing local book","දේශීය කළඹ විවෘත කරන්න"):T("Use local mode on this PC","මෙම පරිගණකයේ දේශීයව භාවිත කරන්න"),()=>{
+            f.Add(Btn(preview==null&&Store.HasLocalProfile?T("Open existing local book","දේශීය කළඹ විවෘත කරන්න"):T("Use local mode on this PC","මෙම පරිගණකයේ දේශීයව භාවිත කරන්න"),()=>{
                 selected=new Store();Mode="Local";f.DialogResult=true;
             }));
+            if(preview!=null){
+                f.ContentPanel.IsHitTestVisible=false;f.PreviewKeyDown+=(_,e)=>e.Handled=true;
+                f.ContentRendered+=(_,_)=>{try{preview(f);}finally{f.Close();}};
+            }
             f.Run();
             if(selected!=null){connected=active;return selected;}
         }while(again);
