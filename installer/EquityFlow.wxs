@@ -1,5 +1,5 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
-  <Package Name="EquityFlow" Manufacturer="EquityFlow" Version="1.0.0" Language="1033"
+  <Package Name="EquityFlow" Manufacturer="EquityFlow" Version="$(var.EquityFlowVersion)" Language="1033"
            UpgradeCode="17ED5814-AB00-463D-B72F-A383D17CB907" Scope="perUser" InstallerVersion="500">
     <MajorUpgrade DowngradeErrorMessage="A newer EquityFlow version is installed."/>
     <MediaTemplate EmbedCab="yes" CompressionLevel="medium"/>

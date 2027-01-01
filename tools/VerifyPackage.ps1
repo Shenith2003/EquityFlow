@@ -1,9 +1,16 @@
+param([switch]$RequireSignature,[string]$SignToolPath)
 $ErrorActionPreference='Stop'
 . "$PSScriptRoot/Checksums.ps1"
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $package = Join-Path $root 'artifacts\EquityFlow-Setup-x64.msi'
 $output = Join-Path $root ('artifacts\admin-' + [guid]::NewGuid().ToString('N'))
 if(!(Test-Path -LiteralPath $package)){throw "Run the publish script first."}
+if ($RequireSignature) {
+    . "$PSScriptRoot/Signing.ps1"
+    $tool = Find-EquityFlowSignTool $SignToolPath
+    Confirm-EquityFlowSignature $tool $package
+    Confirm-EquityFlowSignature $tool (Join-Path $root 'artifacts\win-x64\EquityFlow.exe')
+}
 # Administrative extraction verifies the embedded cabinet without registering the app.
 $log = Join-Path $root 'artifacts\verify-msi.log'
 $argsList = @('/a', ('"' + $package + '"'), '/qn', ('TARGETDIR="' + $output + '"'), '/L*v', ('"' + $log + '"'))
