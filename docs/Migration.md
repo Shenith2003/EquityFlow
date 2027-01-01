@@ -65,7 +65,7 @@ The statement comparison marks new trades, matched rows, potential fee or quanti
 
 Choose the report, period, portfolio, account and applicable company or side in **Reports**. Closing balances include earlier history. Activity reports use both selected dates. Sort the table before exporting if needed. PDF and Excel display the scope and method. CSV exports the table with machine-readable headers and quotes all fields. Suspicious spreadsheet formula prefixes in CSV text receive an apostrophe. Excel values exceeding 15 significant digits remain text to preserve precision. Use the built-in print dialog for Windows font rendering, including Sinhala. PDF output uses Arial and can have limited complex-script coverage.
 
-Store exports privately. They are plain files and do not inherit database or backup encryption. MoneyFlow JSON is an export only.
+Choose a new destination name for each Excel export. EquityFlow refuses to replace any existing Excel workbook, including an original that has not been migrated. Store exports privately. They are plain files and do not inherit database or backup encryption. MoneyFlow JSON is an export only.
 
 ## Reproduce the read-only verification
 

@@ -2,7 +2,7 @@
 
 ## Verified locally
 
-Windows 11 x64, OS build 26300, .NET SDK 10.0.200, Release configuration. The solution built without warnings or errors. The final xUnit run passed 72 tests with 0 failed and 0 skipped. The private workbook verification variable was set. The full TRX log remains local in `tests/TestResults/windows.trx` because test logs can contain paths.
+Windows 11 x64, OS build 26300, .NET SDK 10.0.200, Release configuration. The solution built without warnings or errors. The final xUnit run passed 73 tests with 0 failed and 0 skipped. The private workbook verification variable was set. The full TRX log remains local in `tests/TestResults/windows.trx` because test logs can contain paths.
 
 | Test class | Passed | Examples |
 | --- | ---: | --- |
@@ -11,7 +11,7 @@ Windows 11 x64, OS build 26300, .NET SDK 10.0.200, Release configuration. The so
 | EngineAlertsTests | 11 | Trigger and feed validation scenarios |
 | ExchangeTests | 9 | The selected local workbook, parser validation and repeat imports |
 | ExchangeWorkbookTests | 2 | Synthetic multi-year Excel history and validation |
-| ExchangeOutputTests | 3 | Excel schema, CSV and PDF readback |
+| ExchangeOutputTests | 4 | Excel schema, prevention of overwrites, CSV and PDF readback |
 | StorageTests | 8 | SQLite persistence, PIN, backup, restore, rollback, location and audit |
 | StorageAssistantTests | 11 | Provider restrictions, parsing and local answers |
 
@@ -41,6 +41,6 @@ When the workbook variable is absent, the corresponding opt-in test returns imme
 - The program has a single currency per book. Changing its label does not convert amounts. Historical correctness depends on actual fee, settlement and quote inputs. Intraday flows use daily performance conventions. No automatic tax filing, entitlement certification or trade execution is provided.
 - The importer uses recognized headers and known layouts. Column mappings are displayed for review. Arbitrary drag-and-drop remapping, general broker-specific extraction and automatic AI booking are unavailable. Manual transcription and verification can be necessary.
 - Attachments remain local file references. Back them up separately. Research ratios are calculated from manually entered values. Multi-date partial dividends need separate receipt events. Forecasting is limited to recorded expected payments and user-entered scenarios. Complex reorganizations require reviewed manual entries.
-- Table preferences remember filters and visible columns. Resized widths and all sort orders do not persist. Tags and priority can mark important records. There is no universal favorites manager. Some dashboard views use selectors instead of displaying all charts at once.
+- Use the table preferences button to explicitly save a filter, layout and sort selection. A company can be marked as a favorite across sessions. This feature is limited to companies. Some dashboard views use selectors instead of displaying all charts at once.
 - Cost basis and historical financial results are rebuilt in memory. The window uses imperative page composition alongside a shared observable workspace. Large imports, report generation and some recalculations may temporarily block the UI. The audit trail is local. No remote diagnostic service is used.
 - MoneyFlow has a documented outbound JSON contract only. Bidirectional sync and verification against the actual MoneyFlow app remain future work.
