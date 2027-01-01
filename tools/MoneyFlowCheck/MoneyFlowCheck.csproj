@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <MoneyFlowBin Condition="'$(MoneyFlowBin)'==''">$(MSBuildThisFileDirectory)..\..\..\MoneyFlow\MoneyFlow.Infrastructure\bin\Release\net10.0</MoneyFlowBin>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../../src/Exchange/Exchange.csproj"/>
+    <ProjectReference Include="../../src/Storage/Storage.csproj"/>
+    <Reference Include="MoneyFlow.Domain"><HintPath>$(MoneyFlowBin)\MoneyFlow.Domain.dll</HintPath></Reference>
+    <Reference Include="MoneyFlow.Infrastructure"><HintPath>$(MoneyFlowBin)\MoneyFlow.Infrastructure.dll</HintPath></Reference>
+    <Reference Include="MoneyFlow.Application"><HintPath>$(MoneyFlowBin)\MoneyFlow.Application.dll</HintPath></Reference>
+  </ItemGroup>
+</Project>
