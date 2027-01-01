@@ -13,7 +13,6 @@ try {
     }
     rtk proxy .tools/wix.exe build installer/EquityFlow.wxs -arch x64 -intermediateFolder artifacts/obj -o artifacts/EquityFlow-Setup-x64.msi
     if($LASTEXITCODE -ne 0){throw 'Building the MSI failed.'}
-    Get-FileHash -Algorithm SHA256 -LiteralPath 'artifacts/win-x64/EquityFlow.exe','artifacts/EquityFlow-Setup-x64.msi' |
-        ForEach-Object { "$($_.Hash)  $([IO.Path]::GetFileName($_.Path))" } |
-        Set-Content -Path artifacts/SHA256SUMS.txt -Encoding Ascii
+    . "$PSScriptRoot/Checksums.ps1"
+    Write-EquityFlowChecksums
 } finally { Pop-Location }
