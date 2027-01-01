@@ -11,13 +11,14 @@ public sealed partial class Store
     private static readonly string[] CarryOverSettings =
     [
         "Language", "Theme", "Format", "Decimals", "Currency", "Method", "Notifications",
-        "LockMinutes", "Startup", "Compact", "Widget.History", "Widget.Returns",
+        "LockMinutes", "Startup", "Compact", "UpdateCheck", "Widget.History", "Widget.Returns",
         "Widget.Allocation", "Widget.Activity", "Widget.Planning"
     ];
 
     /// <summary>Archive the full book, then atomically publish a verified, empty book.</summary>
     public void ClearAllData(string confirmation, string backupPath, string password, string pin = "")
     {
+        if(IsCloud)throw new InvalidOperationException("Use the cloud reset workflow.");
         if (!string.Equals(confirmation, ClearConfirmation, StringComparison.Ordinal))
             throw new ArgumentException("Type CLEAR EQUITYFLOW exactly to start a new book.");
         CheckPassword(password);
@@ -68,7 +69,7 @@ public sealed partial class Store
         }
     }
 
-    private static void SeedFreshBook(SqliteConnection clean, Book previous, string backupPath)
+    private static void SeedFreshBook(SqliteConnection clean, Book previous, string? backupPath)
     {
         using var tx = clean.BeginTransaction();
         foreach (var name in CarryOverSettings)
@@ -89,6 +90,6 @@ public sealed partial class Store
             """, Guid.NewGuid().ToString("N"), Stamp());
         audit.ExecuteNonQuery();
         tx.Commit();
-        AddHistory(clean, backupPath, "Backup");
+        if(backupPath!=null)AddHistory(clean, backupPath, "Backup");
     }
 }

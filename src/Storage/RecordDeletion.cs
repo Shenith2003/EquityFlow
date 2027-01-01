@@ -57,11 +57,13 @@ public sealed partial class Store
     {
         lock (gate)
         {
+            RequireWritable();
             using var tx = db.BeginTransaction();
             if (preview != null && (preview.Connection != db || LastRevision(tx) != preview.Revision))
                 throw new InvalidOperationException("The book changed. Review the deletion again.");
             RemoveRecord(record, tx);
             tx.Commit();
+            PublishChanges();
         }
     }
 

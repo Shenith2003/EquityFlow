@@ -13,7 +13,7 @@ public sealed partial class Store : IDisposable
     private const int ApplicationId = 0x4551464C; // EQFL
     private const int SchemaVersion = 2;
     private readonly Lock gate = new();
-    private FileStream lease;
+    private FileStream? lease;
     private readonly string key;
     private SqliteConnection db;
     public string DatabasePath { get; private set; }
@@ -54,7 +54,8 @@ public sealed partial class Store : IDisposable
         lock (gate)
         {
             db.Dispose();
-            lease.Dispose();
+            lease?.Dispose();
+            Cloud?.Dispose();
         }
     }
 
@@ -154,6 +155,7 @@ public sealed partial class Store : IDisposable
     {
         lock (gate)
         {
+            RequireWritable();
             using var tx = db.BeginTransaction();
             using var defer = Cmd(db, tx, "PRAGMA defer_foreign_keys=ON");
             defer.ExecuteNonQuery();
@@ -169,6 +171,7 @@ public sealed partial class Store : IDisposable
             if (records.Any(x => x is Entry or Account or Portfolio or Schedule or Price))
                 Validate(ReadBook(db, tx));
             tx.Commit();
+            PublishChanges();
         }
     }
 
@@ -234,6 +237,7 @@ public sealed partial class Store : IDisposable
         ArgumentNullException.ThrowIfNull(value);
         lock (gate)
         {
+            RequireWritable();
             using var tx = db.BeginTransaction();
             using var old = Cmd(db, tx, "SELECT Value FROM Settings WHERE Key=@v0", key);
             var before = old.ExecuteScalar() as string;
@@ -249,6 +253,7 @@ public sealed partial class Store : IDisposable
                 Log(tx, Guid.NewGuid().ToString("N"), "Edit", "Setting", key, before ?? nameof(Method.WeightedAverage), value);
             }
             tx.Commit();
+            PublishChanges();
         }
     }
 

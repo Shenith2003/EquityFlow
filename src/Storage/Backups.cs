@@ -52,6 +52,7 @@ public sealed partial class Store
     /// <summary>Write an independently keyed encrypted SQLite snapshot. Publish only after reopening and verifying.</summary>
     public void Backup(string path, string password)
     {
+        if(IsCloud)throw new InvalidOperationException("Use encrypted Drive backups.");
         CheckPassword(password);
         lock (gate)
         {
@@ -116,6 +117,7 @@ public sealed partial class Store
 
     private Book ReadBackup(string path, string password, bool restore)
     {
+        if(IsCloud)throw new InvalidOperationException("Use encrypted Drive backups.");
         CheckPassword(password);
         path = Path.GetFullPath(path);
         var stage = DatabasePath + "." + Guid.NewGuid().ToString("N") + ".tmp";

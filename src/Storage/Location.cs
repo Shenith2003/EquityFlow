@@ -69,7 +69,7 @@ public sealed partial class Store
             lease = nextLease;
             DatabasePath = path;
             old.Dispose();
-            priorLease.Dispose();
+            priorLease!.Dispose();
         }
     }
 }

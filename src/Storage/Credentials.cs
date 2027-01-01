@@ -6,7 +6,9 @@ namespace EquityFlow;
 public sealed partial class Store
 {
     private const int PinIterations = 600_000;
-    private string PinPath => DatabasePath + ".pin";
+    private string ProtectedBase => Cloud==null ? DatabasePath :
+        Path.Combine(Profile,"Google","device-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Cloud.AccountId))));
+    private string PinPath => ProtectedBase + ".pin";
     public bool HasPin => File.Exists(PinPath);
 
     private string ReadOrCreateKey()
@@ -33,6 +35,7 @@ public sealed partial class Store
 
     private static void WriteProtected(string path, byte[] bytes)
     {
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         var encrypted = ProtectedData.Protect(bytes, Entropy(path), DataProtectionScope.CurrentUser);
         var temp = path + "." + Guid.NewGuid().ToString("N");
         try
@@ -50,7 +53,7 @@ public sealed partial class Store
     private string SecretPath(string name)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
-        return DatabasePath + ".secret." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name)));
+        return ProtectedBase + ".secret." + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(name)));
     }
 
     public string GetSecret(string name)
