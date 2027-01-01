@@ -25,9 +25,8 @@ public partial class Shell
 
     void ReceiveMoneyFlow(string path,string p,string a)
     {
-        MoneyFlowStatement sheet;
-        try{Mouse.OverrideCursor=Cursors.Wait;sheet=Importer.ReadMoneyFlow(path);}
-        finally{Mouse.OverrideCursor=null;}
+        var sheet=ReadDocument(this,Path.GetFileName(path),()=>Importer.ReadMoneyFlow(path));
+        if(sheet==null)return;
         if(sheet.Accounts.Length<2)throw new ArgumentException(L("Include both accounts in the report.","ගිණුම් දෙකම වාර්තාවට ඇතුළත් කරන්න."));
         var f=new Form(this,L("1    Link MoneyFlow accounts","1    MoneyFlow ගිණුම් සම්බන්ධ කරන්න"),590,598);
         string account=$"{vm.Port(p)}  /  {vm.Broker(a)}  /  {vm.Currency}";

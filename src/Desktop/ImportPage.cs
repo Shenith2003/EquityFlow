@@ -99,25 +99,31 @@ public partial class Shell
         bool bank = setup.S(L("When dividend destination is absent","ලාභාංශ ගිණුම සඳහන් වී නැති විට")) == "Bank";
         var original = book;
         string? ocr = vm.Store.GetSecret("OCR");
-        var loading = new Form(this, L("Checking records…","වාර්තා පරීක්ෂා කරමින්…"), 475, 215);
+        var plan = ReadDocument(this, file, () => path != null
+            ? Importer.Preview(path, original, p, a, bank, ocr)
+            : Importer.FromText(text ?? "", original, p, a, bank));
+        if (plan != null) ReviewPlan(plan,original,p,a,account,file);
+    }
+
+    // File parsing is read-only. Closing the dialog discards the result even if parsing finishes later.
+    T? ReadDocument<T>(Window owner, string file, Func<T> read) where T : class
+    {
+        var loading = new Form(owner, L("Checking records…","වාර්තා පරීක්ෂා කරමින්…"), 475, 215);
         loading.Note(file);
         loading.Add(new ProgressBar { IsIndeterminate = true, Height = 4 });
-        ImportPlan? plan = null;
+        T? parsed = null;
         loading.Loaded += async (_, _) =>
         {
             try
             {
-                var result = await Task.Run(() => path != null
-                    ? Importer.Preview(path, original, p, a, bank, ocr)
-                    : Importer.FromText(text ?? "", original, p, a, bank));
-                if (loading.IsVisible) plan = result;
+                var result = await Task.Run(read);
+                if (loading.IsVisible) parsed = result;
             }
             catch (Exception e) { if (loading.IsVisible) Error(e.Message); }
             finally { if (loading.IsVisible) loading.Close(); }
         };
         loading.Run();
-        if (plan == null) return;
-        ReviewPlan(plan,original,p,a,account,file);
+        return parsed;
     }
 
     void ReviewPlan(ImportPlan plan,Book original,string p,string a,string account,string file)

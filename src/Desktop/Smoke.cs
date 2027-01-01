@@ -48,6 +48,8 @@ public partial class Shell
             }
             VerifySinhala(root);
             File.AppendAllText(log,"Sinhala display, status choices, date fields and PDF rendering verified\n");
+            VerifyMapping(root);
+            File.AppendAllText(log,"Offline file load, mapped price preview and Sinhala field names verified\n");
             vm.Set("Language","English");
             Theme("Light");
             for(int i=0;i<ReportNames.Length;i++){
@@ -73,6 +75,22 @@ public partial class Shell
             File.AppendAllText(log,"Simulation and consolidation verified\nPASS\n");
             Application.Current.Shutdown(0);
         }catch(Exception e){File.WriteAllText("smoke-error.log",e.ToString());Application.Current.Shutdown(2);}
+    }
+    void VerifyMapping(string root)
+    {
+        var selector=Pick(Importer.MappingFields,"Close",localize:false);
+        SinhalaCell.Bind(selector,"Mapping");
+        if((string)selector.SelectedItem!="Close" || (string)SinhalaCell.Display("Close","Mapping")!="අවසාන මිල")
+            throw new InvalidOperationException("Incorrect closing price field.");
+        var path=Path.Combine(root,"test-prices.tsv");
+        File.WriteAllText(path,"දිනය\tසංකේතය\tඅවසාන මිල\n2025-01-01\tDEMO\t100.5");
+        var sheet=ReadDocument(this,"Test prices",()=>Importer.MappingSheets(path))?.Single()
+            ?? throw new InvalidOperationException("Test price sheet missing.");
+        var fields=new Dictionary<int,string>{{1,"Date"},{2,"Code"},{3,(string)selector.SelectedItem}};
+        var data=new Book();
+        var preview=ReadDocument(this,"Test prices",()=>Importer.PreviewMapping(sheet,1,fields,path,data,"p","a"));
+        if(preview?.Changes().OfType<Price>().Single().Close!=100.5m || data.Prices.Count!=0)
+            throw new InvalidOperationException("Mapped price review failed.");
     }
     static void VerifySinhala(string root)
     {

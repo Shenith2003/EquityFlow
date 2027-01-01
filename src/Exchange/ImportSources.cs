@@ -80,14 +80,47 @@ public static partial class Importer
         }
     }
 
+    // Count only separators outside quoted fields. Thousands separators in data rows
+    // should not outweigh a consistent tab or semicolon in every row, including the header.
+    private static string DetectDelimiter(string text)
+    {
+        const string delimiters=",\t;|";
+        var rows=new List<int[]>();
+        var counts=new int[delimiters.Length];
+        bool quoted=false;
+        int limit=Math.Min(text.Length,128*1024);
+        for(int i=0;i<limit && rows.Count<40;i++)
+        {
+            char c=text[i];
+            if(c=='"')
+            {
+                if(quoted && i+1<limit && text[i+1]=='"'){i++;continue;}
+                quoted=!quoted;
+            }
+            if(quoted)continue;
+            if(c is '\r' or '\n')
+            {
+                if(counts.Any(x=>x>0)){rows.Add(counts);counts=new int[delimiters.Length];}
+                continue;
+            }
+            int index=delimiters.IndexOf(c);
+            if(index>=0)counts[index]++;
+        }
+        if(counts.Any(x=>x>0))rows.Add(counts);
+        int best=Enumerable.Range(0,delimiters.Length)
+            .OrderByDescending(i=>rows.Count(r=>r[i]>0))
+            .ThenByDescending(i=>rows.Where(r=>r[i]>0).GroupBy(r=>r[i]).Select(g=>g.Count()).DefaultIfEmpty().Max())
+            .ThenByDescending(i=>rows.FirstOrDefault()?[i]??0)
+            .First();
+        return delimiters[best].ToString();
+    }
+
     private static Table Delimited(string text, string source)
     {
-        string[] preview = text.Split('\n', 20);
-        var delimiter = new[] { ',', '\t', ';', '|' }
-            .OrderByDescending(d => preview.Max(x => x.Count(c => c == d))).First();
+        string delimiter=DetectDelimiter(text);
         using var parser = new TextFieldParser(new StringReader(text.TrimStart('\uFEFF')))
         { TextFieldType = FieldType.Delimited, HasFieldsEnclosedInQuotes = true, TrimWhiteSpace = true };
-        parser.SetDelimiters(delimiter.ToString());
+        parser.SetDelimiters(delimiter);
         var table = new Table(source, []);
         while (!parser.EndOfData)
         {

@@ -7,9 +7,9 @@ public partial class Shell
         var p=vm.P;var a=vm.A;
         var file=OpenFile("Excel / CSV / TSV|*.xlsx;*.csv;*.tsv");
         if(file==null)return;
-        MappingSheet[] sheets;
-        try{Mouse.OverrideCursor=Cursors.Wait;sheets=Importer.MappingSheets(file);}
-        finally{Mouse.OverrideCursor=null;}
+        string filename=Path.GetFileName(file);
+        var sheets=ReadDocument(this,filename,()=>Importer.MappingSheets(file));
+        if(sheets==null)return;
         if(sheets.Length==0)throw new ArgumentException(L("No readable table found.","වගුවක් සොයාගත නොහැකිය."));
         var setup=new Form(this,L("Select an input table","දත්ත වගුව තෝරන්න"),568,508);
         setup.Note(L("Map one price list or broker statement. Use Choose file for full Stock Overview migration including preferences and reconciliation.",
@@ -38,10 +38,13 @@ public partial class Shell
             f.Add(Pair(Col(ht,sample),c).Gap(bottom:13));
         }
         ImportPlan? plan=null;
+        var original=book;
         if(f.Run(()=>{
-            plan=Importer.PreviewMapping(data,number,choices.ToDictionary(x=>x.Key,x=>(string)x.Value.SelectedItem),
-                file,book,p,a,bank.SelectedIndex==0);return true;
+            var mapping=choices.ToDictionary(x=>x.Key,x=>(string)x.Value.SelectedItem);
+            bool toBank=bank.SelectedIndex==0;
+            plan=ReadDocument(f,filename,()=>Importer.PreviewMapping(data,number,mapping,file,original,p,a,toBank));
+            return plan!=null;
         },L("Preview and validate","පරීක්ෂා කරන්න")))
-            ReviewPlan(plan!,book,p,a,$"{vm.Port(p)}    /    {vm.Broker(a)}    /    {vm.Currency}",Path.GetFileName(file));
+            ReviewPlan(plan!,original,p,a,$"{vm.Port(p)}    /    {vm.Broker(a)}    /    {vm.Currency}",filename);
     }
 }

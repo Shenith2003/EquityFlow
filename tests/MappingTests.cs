@@ -2,6 +2,26 @@ namespace EquityFlow;
 
 public sealed class MappingTests
 {
+    [Theory]
+    [InlineData("\t")]
+    [InlineData(";")]
+    public void QuotedNamesAndThousandsSeparatorsDoNotOverrideHeadings(string separator)
+    {
+        string file=Path.Combine(Path.GetTempPath(),Guid.NewGuid()+".csv");
+        try{
+            string Line(params string[] values)=>string.Join(separator,values);
+            var rows=Enumerable.Range(1,50).Select(i=>Line("2025-06-01","TEST"+i,
+                "1,234.55","1,002,003,004","123,456,789,012","\"Bank, Local, \"\"CSE\"\", Desk\""));
+            File.WriteAllLines(file,rows.Prepend(Line("Date","Code","Close","Volume","MarketCap","Source")));
+            var plan=Importer.Preview(file,new Book(),"p","a");
+            var prices=plan.Changes().OfType<Price>().ToArray();
+            Assert.Equal(50,prices.Length);
+            Assert.Equal(1234.55m,prices[0].Close);
+            Assert.Equal(1002003004m,prices[0].Volume);
+            Assert.Contains("Local, \"CSE\", Desk",prices[0].Source);
+        }finally{File.Delete(file);}
+    }
+
     [Fact]
     public void AmbiguousMappingsNeverTurnFinancialEventsIntoPrices()
     {
