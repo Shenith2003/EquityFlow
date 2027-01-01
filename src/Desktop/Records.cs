@@ -2,7 +2,7 @@ namespace EquityFlow;
 public partial class Shell
 {
     Entry New(Kind k,string code="")=>new(){Kind=k,PortfolioId=vm.P??vm.Portfolios[0].Id,AccountId=vm.A??book.Accounts.First().Id,
-        Date=DateTime.Now.AddTicks(-(DateTime.Now.Ticks%TimeSpan.TicksPerSecond)),State=k switch{Kind.Dividend=>State.Expected,>=Kind.Split=>State.Announced,_=>State.Filled},Code=code};
+        Date=DateTime.Now,State=k switch{Kind.Dividend=>State.Expected,>=Kind.Split=>State.Announced,_=>State.Filled},Code=code};
     void Trade(string code="")
     {
         var f=new Form(this,L("New trade","ගනුදෙනුවක්"),380,252);
@@ -53,7 +53,7 @@ public partial class Shell
         f.Choice("Status",states,e.State.ToString());
         if(!cash){
             f.Text("Security code",e.Code);
-            f.Text("Company name",vm.Company(e.Code)?.Name);
+            f.Text("Company name",vm.Company(e.Code)?.Name).IsReadOnly=vm.Company(e.Code)!=null;
         }
         if(trade)f.Text("Ordered",e.Ordered);
         var dateLabel=div?"Payment or expected date":action?"Effective date":trade?"Execution or open order date":"Date";
@@ -115,8 +115,6 @@ public partial class Shell
             if(revised.Date.Date>DateTime.Today && state is State.Received or State.PartiallyReceived or State.Filled)throw new ArgumentException("Use a pending or expected status for a future event.");
             var changes=new List<Entity>();
             if(code!="" && vm.Company(code)==null)changes.Add(new Security(code,f.S("Company name")==""?code:f.S("Company name")));
-            else if(code!=""&&f.S("Company name").Length>0&&vm.Company(code) is Security sec && sec.Name!=f.S("Company name") && (code==e.Code||e.Code==""))
-                changes.Add(sec with{Name=f.S("Company name")});
             if(revised.NewCode!=""&&vm.Company(revised.NewCode)==null)changes.Add(new Security(revised.NewCode,revised.NewCode));
             changes.Add(revised);
             var projected=vm.Project(changes);
@@ -143,9 +141,11 @@ public partial class Shell
     {
         var all=vm.Entries.Where(x=>x.Kind is Kind.Buy or Kind.Sell or Kind.OpeningShares or Kind.TransferShares).ToArray();
         var year=temporary.GetValueOrDefault("Year","All years");
-        return Col(Bar(Btn("Add a fill or correct an order",()=>Info("Open a pending order and choose Add execution. The remaining amount stays reserved. Open a filled trade to correct its historical values.")),
-            Btn("Import statement",()=>Go(17)),Pick(new[]{"All years"}.Concat(all.Select(x=>x.Date.Year.ToString()).Distinct()),year,120,y=>{temporary["Year"]=y;Render();})).Gap(bottom:10),
-            Activity(all.Where(x=>year=="All years"||year==x.Date.Year.ToString()),"Orders and executions"));
+        var view=temporary.GetValueOrDefault("TradePeriod","Full history");
+        return Col(Bar(Btn("Import statement",()=>Go(17)),Pick(["Full history","Selected dates"],view,150,s=>{temporary["TradePeriod"]=s;Render();}).Gap(right:8),
+            Pick(new[]{"All years"}.Concat(all.Select(x=>x.Date.Year.ToString()).Distinct()),year,120,y=>{temporary["Year"]=y;Render();})).Gap(bottom:10),
+            Txt("Open a pending order to add executions. The remaining amount stays reserved.",13,"Soft").Gap(bottom:12),
+            Activity(all.Where(x=>(year=="All years"||year==x.Date.Year.ToString())&&(view=="Full history"||x.Date.Date>=vm.From&&x.Date.Date<=vm.AsOf)),"Orders and executions"));
     }
     FrameworkElement DividendsPage()
     {

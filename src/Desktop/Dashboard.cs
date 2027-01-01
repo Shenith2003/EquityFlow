@@ -90,10 +90,20 @@ public partial class Shell
             (L("Buying power","මිලදී ගැනීමේ ශක්තිය"),M(snap.BuyingPower),L("Reserved","වෙන් කළ")+"   "+M(snap.Reserved),"\uE8C7"),
             (L("Total net profit","ශුද්ධ ලාභය"),Signed(snap.Profit),Pct(snap.ReturnPct)+"   ·   "+L("return","ප්‍රතිලාභ"),"\uE9D9")));
         if(!vm.Entries.Any()){
-            var intro=Col(Txt(L("Start your portfolio","ඔබේ ආයෝජන ඇරඹීම"),19,"Ink",true),
-                Txt(L("Bring in your stock workbook or record your first deposit. You'll review every change before it reaches your ledger.","ඔබේ දත්ත ආනයනය කරන්න හෝ පළමු තැන්පතුව ඇතුළත් කරන්න."),14,"Soft").Gap(top:7,bottom:16),
-                Bar(Btn(L("Import workbook","ගොනුව ආනයනය"),()=>Go(17),true),Btn(L("Record deposit","තැන්පතුවක්"),()=>Edit(New(Kind.Deposit))),Btn(L("Add broker","තැරැව්කරු එක් කරන්න"),()=>AccountEdit())));
-            area.Children.Add(Card(intro,24,"Tint").Gap(bottom:15));
+            var intro=Col(Txt(vm.Paper?"Set up your simulation":L("Start your portfolio","ඔබේ ආයෝජන ඇරඹීම"),20,"Ink",true),
+                Txt(vm.Paper?"Choose an opening balance for paper trading. The virtual balance stays separate from your real accounts.":
+                    L("Bring in your stock workbook or record your first deposit. Review changes before they reach your ledger.","ඔබේ දත්ත ආනයනය කරන්න හෝ පළමු තැන්පතුව ඇතුළත් කරන්න."),14,"Soft").Gap(top:8,bottom:18),
+                vm.Paper?Bar(Btn("Add virtual cash",()=>Edit(New(Kind.OpeningCash)),true)):Bar(Btn(L("Import workbook","ගොනුව ආනයනය"),()=>Go(17),true),Btn(L("Record deposit","තැන්පතුවක්"),()=>Edit(New(Kind.Deposit)))));
+            var setup=Col(Txt(L("Current portfolio","වත්මන් කළඹ"),12,"Soft",true),Txt(vm.Port(vm.P),18,"Ink",true).Gap(top:6,bottom:6),
+                Row(Glyph("\uE825","Accent"),Txt(vm.Broker(vm.A),13,"Soft").Gap(left:9)));
+            area.Children.Add(Card(Split(intro,Card(setup,16),2.1),24,"Tint").Gap(bottom:20));
+            area.Children.Add(H(L("Portfolio setup","කළඹ සැකසීම")));
+            FrameworkElement Step(string icon,string title,string help,string button,Action action) =>
+                Card(Col(Row(Glyph(icon,"Accent",18),Txt(title,15,"Ink",true).Gap(left:10)),Txt(help,13,"Soft").Gap(top:11,bottom:15),Bar(Btn(button,action))));
+            area.Children.Add(Split(
+                Step("\uE825",L("Broker details","තැරැව්කරුගේ විස්තර"),L("Name your account and record the charges your broker applies.","ගිණුමේ නම සහ ගාස්තු ඇතුළත් කරන්න."),PageName(3),()=>Go(3)),
+                Step("\uE9D2",L("Market prices","වෙළෙඳපොළ මිල"),L("Add dated prices for the companies you own or follow.","සමාගම් සඳහා දින සහිත මිල ගණන් එක් කරන්න."),PageName(6),()=>Go(6))));
+            return area;
         }
         if(snap.Warnings.Count>0)area.Children.Add(Card(Pair(Col(Txt(L("Check your balances and prices","ශේෂ සහ මිල පරීක්ෂා කරන්න"),14,"Warning",true),Txt(string.Join("\n",snap.Warnings.Take(3)),12,"Soft").Gap(top:5)),Btn("Review market",()=>Go(6))),13).Gap(bottom:15));
         var history=vm.History();

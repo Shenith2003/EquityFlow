@@ -101,7 +101,22 @@ public partial class Shell : Window
             if(!compact)n.Children.Add(Txt(label,10.5,"#91A6C3",true).Gap(22,12,0,5));
             foreach(var id in ids)n.Children.Add(Nav(id));
         }
-        var scroll=Scroll(n);scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;d.Children.Add(scroll);
+        var scroll=Scroll(n);
+        scroll.VerticalScrollBarVisibility=ScrollBarVisibility.Hidden;
+        var more=Btn("",()=>scroll.ScrollToVerticalOffset(scroll.VerticalOffset+scroll.ViewportHeight*.67),false,"Scroll through navigation");
+        more.Background=B("#18263F");more.BorderThickness=new(0);more.Padding=new(3);
+        more.Content=compact?Glyph("\uE70D","#9CC7FF",11):Row(Txt(L("More sections","තවත් කොටස්"),12,"#BBD7FF"),Glyph("\uE70D","#BBD7FF",10).Gap(9));
+        more.Margin=new(10,3,10,3);
+        DockPanel.SetDock(more,Dock.Bottom);d.Children.Add(more);
+        var previous=Btn("",()=>scroll.ScrollToVerticalOffset(scroll.VerticalOffset-scroll.ViewportHeight*.67),false,"Previous sections");
+        previous.Background=more.Background;previous.BorderThickness=new(0);previous.Padding=new(4);
+        previous.Content=Glyph("\uE70E","#BBD7FF",10);previous.Margin=more.Margin;
+        DockPanel.SetDock(previous,Dock.Top);d.Children.Add(previous);
+        scroll.ScrollChanged+=(_,_)=>{
+            previous.Visibility=scroll.VerticalOffset>1?Visibility.Visible:Visibility.Collapsed;
+            more.Visibility=scroll.VerticalOffset<scroll.ScrollableHeight-1?Visibility.Visible:Visibility.Collapsed;
+        };
+        d.Children.Add(scroll);
         if(vm.Page!=19)n.Loaded+=(_,_)=>n.Children.OfType<Button>().ElementAt(vm.Page).BringIntoView();
         return d;
     }
