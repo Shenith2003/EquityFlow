@@ -1,5 +1,14 @@
 # Using EquityFlow
 
+## සිංහලෙන් ආරම්භ කරමු
+
+1. **Settings** තුළ භාෂාව **සිංහල** ලෙස තෝරන්න. ඉහළ තීරුවේ එක් ආයෝජන කළඹක් හා ඔබේ තැරැව් ගිණුම තෝරන්න. නව ගොනුවක් ආනයනයට පෙර පවතින දත්තවල උපස්ථ පිටපතක් සුරකින්න.
+2. **Ctrl I** ඔබා **ගොනුව තෝරන්න** මගින් මුල් Stock Overview ගොනුව විවෘත කරන්න. ලාභාංශ ලැබුණු ගිණුම තෝරන්න. තැන්පතු, කොටස් ප්‍රමාණ, කොමිස් ගාස්තු හා අවසාන ශේෂය මුල් වාර්තාව සමඟ සසඳා තහවුරු කරන්න. එකම ගනුදෙනුව නැවත අතින් ඇතුළත් නොකරන්න.
+3. අන්තර්ජාල සම්බන්ධතාවක් අවශ්‍ය නැහැ. අවසාන මිල, දිනය හා මූලාශ්‍රය අතින් යොදන්න. මිල ගොනුවක් තිබේ නම් `Date,Code,Close,Source` තීරු යොදන්න. වෙනත් ශීර්ෂ තිබේ නම් **තීරු ගළපන්න** තෝරා නිවැරදි පත්‍රය හා ශීර්ෂ පේළිය දක්වන්න. මිල සටහන් හා ගනුදෙනු වෙන වෙනම ආනයනය කරන්න.
+4. **Ctrl D** මගින් ප්‍රධාන පිටුව බලන්න. මිලක් නොමැති කොටසක වෙළෙඳපොළ අගය ශුන්‍යයක් ලෙස නොසලකන්න. පැරණි මිලක් භාවිත වන විට එහි දිනය පරීක්ෂා කරන්න.
+5. **MoneyFlow ⇄** මගින් මුදල් මාරු සිදු වූ වාර්තා හුවමාරු කළ හැක. ගිණුම් දෙක, දිනය හා මුදල පරීක්ෂා කර තෝරාගත් පේළි පමණක් තහවුරු කරන්න. වැඩසටහන් දෙක ස්වයංක්‍රීයව දත්ත හුවමාරු කරන්නේ නැහැ.
+6. වැඩ අවසන් වූ පසු මුරපදයකින් ආරක්ෂා කළ උපස්ථයක් වෙනත් තැනක සුරකින්න. වාර්තා ලෙස සුරකින PDF, CSV හා Excel ගොනුවලට එම ආරක්ෂාව ලැබෙන්නේ නැහැ.
+
 ## Start with a real account
 
 1. Open **Broker accounts**. Double-click **Primary account** to enter its nickname, broker and reference. Open **Portfolio** and edit **Personal** or add another portfolio.
@@ -33,11 +42,19 @@ Record deposits, withdrawals, fees, interest, tax, opening cash and corrections 
 
 ## Prices, research and performance
 
+Leave **Price feed** unconfigured for offline use. Use **Price** for a single observation or **Import prices** for a table with `Date,Code,Close,Source` headers. Enter dates as `yyyy-MM-dd` and include a time for intraday observations. **Open JSON snapshot** previews a local market file, including any notices. Existing quotes at the same symbol and time are retained. Confirm only after verifying the source and timestamps.
+
+For unfamiliar column names, choose **Import & export → Map columns**. Choose the file, worksheet and row containing the headings. Match each field using its first visible example and ignore unused columns. For transactions include Side and the actual charges. For prices map the closing observation to Close. Review the proposed rows and totals before confirming. Use **Choose file** for the complete Stock Overview migration.
+
 Double-click a company in **CSE market** or a holding in **Portfolio**. The detail view links prices, trades, dividends, corporate actions, documents and notes. At least two complete OHLC observations enable candlesticks. Use **Research** to attach a statement by path and enter comparable figures by reporting period. Keep the originals at those paths. Research and price data are shared across portfolios. Use a separate security code for each class.
 
 Use a **Date range** ending in the past to inspect historical holdings and cash. Balances include history through the closing date. Performance reports and charts use the selected interval. **Transactions** defaults to full history and can switch to selected dates or a chosen year. **Analytics** lists historical observation dates. Missing prices prevent complete return calculations. A prior close may be displayed as cached with a warning. Import ASPI or S&P SL20 using the exact index names for a comparison on common observation dates.
 
 **Reports** exports the selected report as CSV, Excel or PDF and supports printing. Read the filters and as-of date before saving. Exports are ordinary files. Protect them separately from the encrypted database. **Calculators** are hypothetical and never post entries.
+
+## Exchange bank movements
+
+Select one real portfolio and broker, then choose **Import & export → MoneyFlow ⇄**. To bring in a MoneyFlow internal transfer, export both sides in one CSV or Excel report. Use the same source label on every import from that database. Verify the date format and the exact bank and broker accounts. Select the matches to post and check the projected balance. To send movements in the other direction, export a statement for a single bank. Map Date, Description, Amount and Reference in MoneyFlow, then check for existing bank transactions. Only payments to the bank count as bank dividend income. The JSON snapshot is separate. Neither app synchronizes automatically.
 
 ## Plan and monitor
 
@@ -48,5 +65,7 @@ Use a **Date range** ending in the past to inspect historical holdings and cash.
 - App checks, scheduled backups, optional feed updates and notifications require an open, unlocked process. Closing the window ends monitoring. No service runs in the background after exit.
 
 ## Privacy and help
+
+The assistant can answer portfolio questions from the ledger offline. To use a model already running in Ollama, choose **AI provider → Find local Ollama models** and approve the local discovery request. This never downloads a model. Check the model and endpoint and review each proposed message before you send it. A model response cannot post an entry.
 
 Choose English or සිංහල in Settings. Some technical labels remain in English. To protect access set a PIN and lock timeout. Keep a separate backup and its password before changing machines. The [recovery guide](Storage.md) explains the database key, backup preview and safe recovery. [Assistant and document review](Assistant.md) explains consent and local analysis. You can use the ledger entirely offline.

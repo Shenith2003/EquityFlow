@@ -11,13 +11,15 @@ public partial class Shell
             Txt(L("Read your Stock Overview workbook, a broker statement, contract note or historical prices. Review every row before posting.",
                 "Excel ගොනුව, තැරැව්කරුගේ වාර්තාව හෝ මිල ගණන් තෝරා ගනුදෙනු තහවුරු කරන්න."), 13, "Soft").Gap(0, 12, 0, 12),
             Bar(Btn(L("Choose file…","ගොනුව තෝරන්න…"), ImportFile, true),
+                Btn(L("Map columns","තීරු ගළපන්න"), ChooseMap),
                 Btn(L("Paste rows","පේළි අලවන්න"), () =>
                 {
-                    var f = new Form(this, "Paste statement or price data", 720, 425);
-                    f.Note("For trades use Date,Side,Code,Quantity,Price,Fee,Net,Reference\nFor quotes use Date,Code,Close,Source");
-                    var input = f.Text("CSV or tab-separated text", "", true);
+                    var f = new Form(this, L("Paste statement or price data","ගනුදෙනු හෝ මිල දත්ත අලවන්න"), 720, 425);
+                    f.Note(L("For trades use ","ගනුදෙනු සඳහා ")+"Date,Side,Code,Quantity,Price,Fee,Net,Reference\n"+L("For quotes use ","මිල සඳහා ")+"Date,Code,Close,Source");
+                    string format=L("CSV or tab-separated text","CSV හෝ ටැබ් මගින් වෙන් කළ පෙළ");
+                    var input = f.Text(format, "", true);
                     input.MinHeight = 160;
-                    if (f.Run(() => f.Required("CSV or tab-separated text").Length > 0, "Continue")) ImportText(input.Text);
+                    if (f.Run(() => f.Required(format).Length > 0, L("Continue","ඉදිරියට"))) ImportText(input.Text);
                 }), Btn(L("File formats","ගොනු වර්ග"), ImportHelp))));
         var export = Card(Col(
             Row(Glyph("\uE74E", "Accent", 21), Txt(L("Export a report","වාර්තා අපනයනය"), 16, "Ink", true).Gap(10)),
@@ -42,15 +44,19 @@ public partial class Shell
 
     void ImportHelp()
     {
-        var f = new Form(this, "Supported files", 655, 590);
-        f.Add(H("Excel migration"));
-        f.Note("Select the original .xlsx file. The wizard reads DEPOSIT, DIVIDENDS and year-based RECORDS sheets. SHARES and PROFIT CALCULATOR supply checks and preferences. Save a recalculated copy in Excel first if cached values are missing.");
-        f.Add(H("Statements and prices"));
-        f.Note("Use a header row and yyyy-MM-dd dates. Fees are required even when zero. The importer accepts UTF-8 CSV, tab-separated files and .xlsx sheets.");
+        var f = new Form(this, L("Supported files","භාවිත කළ හැකි ගොනු"), 655, 590);
+        f.Add(H(L("Excel migration","Excel දත්ත ආනයනය")));
+        f.Note(L("Select the original .xlsx file. The wizard reads DEPOSIT, DIVIDENDS and year-based RECORDS sheets. SHARES and PROFIT CALCULATOR supply checks and preferences. Save a recalculated copy in Excel first if cached values are missing.",
+            "මුල් .xlsx ගොනුව තෝරන්න. DEPOSIT, DIVIDENDS හා එක් එක් වසරේ RECORDS පත්‍රවලින් ගනුදෙනු කියවයි. SHARES හා PROFIT CALCULATOR යොදාගන්නේ සැසඳීම් හා සැකසුම් සඳහායි. සූත්‍රවල අගයන් නොමැති නම් Excel මගින් නැවත ගණනය කළ පිටපතක් සුරකින්න."));
+        f.Add(H(L("Statements and prices","ගනුදෙනු වාර්තා සහ මිල ගණන්")));
+        f.Note(L("Use a header row and yyyy-MM-dd dates. Include fees even when zero. For custom headers choose Map columns for a UTF-8 CSV, TSV or .xlsx table.",
+            "ශීර්ෂ පේළියක් හා yyyy-MM-dd ආකෘතියේ දින යොදන්න. ගාස්තුව ශුන්‍ය වුවත් එය සඳහන් කරන්න. UTF-8 CSV, TSV හෝ .xlsx වගුවක වෙනත් ශීර්ෂ ඇත්නම් තීරු ගළපන්න තෝරන්න."));
         f.Add(Txt("Date,Side,Code,Quantity,Price,Fee,OtherFee,Net,Reference,Contract\nDate,Code,Open,High,Low,Close,Volume,MarketCap,Source\nDate,Code,Dividend,Tax,Destination", 13, "Accent").Gap(bottom: 14));
-        f.Add(H("PDF and images"));
-        f.Note("Use labelled contract fields or one trade per line in the order Date Side Code Quantity Price Fee Net Reference. Check the original against every extracted field. Unknown layouts may require a CSV conversion.");
-        f.Note("For image OCR, choose a trusted Tesseract installation in Settings. Scanned PDFs also require pdftoppm.exe beside it. No upload is needed.");
+        f.Add(H(L("PDF and images","PDF සහ රූප")));
+        f.Note(L("Use labelled contract fields or one trade per line in the order Date Side Code Quantity Price Fee Net Reference. Check the original against every extracted field. Unknown layouts may require a CSV conversion.",
+            "නම් කළ ක්ෂේත්‍ර හෝ Date Side Code Quantity Price Fee Net Reference පිළිවෙළට පේළියකට එක් ගනුදෙනුවක් යොදන්න. සෑම අගයක්ම මුල් වාර්තාව සමඟ සසඳන්න. සමහර ගොනු CSV ආකෘතියට හැරවිය යුතුය."));
+        f.Note(L("For image OCR, choose a trusted Tesseract installation in Settings. Scanned PDFs also require pdftoppm.exe beside it. No upload is needed.",
+            "රූපවල පෙළ කියවීමට සැකසුම් තුළ විශ්වාසදායක Tesseract ස්ථාපනයක් තෝරන්න. ස්කෑන් කළ PDF සඳහා එම ෆෝල්ඩරයට pdftoppm.exe ද අවශ්‍යයි. ගොනු අන්තර්ජාලයට යැවීම අවශ්‍ය නැහැ."));
         f.Run();
     }
 
@@ -126,7 +132,7 @@ public partial class Shell
         grid.Columns.Add(new DataGridTemplateColumn
         {
             Header = L("Import","එක්කරන්න"),
-            Width = 68,
+            Width = vm.IsSi ? 100 : 68,
             CellTemplate = ImportToggle(() => summary.Text = plan.Report())
         });
         foreach (string field in new[] { "Type", "Date", "Code", "Quantity", "Price", "Fee", "Amount", "Status", "Reference", "Source" })
@@ -150,7 +156,7 @@ public partial class Shell
         }
         review.Add(Pair(summary, Bar(Btn("Select valid", () => SelectAll(true)), Btn("Clear", () => SelectAll(false)))));
         review.Add(grid);
-        var detail = Txt("Select a row to see its source and status.", 13, "Soft");
+        var detail = Txt(L("Select a row to see its source and status.","මූලාශ්‍රය හා තත්ත්වය බැලීමට පේළියක් තෝරන්න."), 13, "Soft");
         grid.SelectionChanged += (_, _) =>
         {
             if (grid.SelectedItem is ImportRow r)
@@ -183,7 +189,8 @@ public partial class Shell
             post.Note($"{account}    /    {DateTime.Today:yyyy-MM-dd}\n{plan.Report()}");
             post.Add(Card(Txt(Impact(before, after, "")), 14, "Tint").Gap(bottom: 13));
             post.Add(Txt(checks, 13, checks.Contains("Difference") ? "Warning" : "Ink"));
-            post.Note("\nOnly checked rows will be committed. Review any differences or cancel to adjust your selection.");
+            post.Note("\n"+L("Only checked rows will be committed. Review any differences or cancel to adjust your selection.",
+                "තෝරාගත් පේළි පමණක් සුරකිනු ඇත. වෙනස්කම් පරීක්ෂා කරන්න. තේරීම වෙනස් කිරීමට අවලංගු කරන්න."));
             if (!post.Run(() => true, L("Confirm import","තහවුරු කරන්න"))) return false;
             var batch = changes.OfType<Item>().Single(i => i.Type == "Import");
             report = batch.Notes.Replace(" selected (", " imported (") + "\n\n" + checks;

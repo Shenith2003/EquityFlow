@@ -30,6 +30,10 @@ Rows without primary trade inputs are ignored, including empty templates with ca
 
 ## Statements and quotes
 
+**Import & export → Map columns** reads one CSV, TSV or Excel worksheet at a time. Select the heading row from the first 30 populated rows. Each of up to 128 headings is shown with its first nonempty example. Match the fields, leave extra columns on **Ignore** and check suggested mappings. For example, map a vendor's Instrument to Code and its End of day value to Close. Choose exactly one effective date using Date or Filled. Select Side for trades. Map each field once and import quotes separately from transactions. Reopen the file to pick up later changes. The preview uses the data already read.
+
+Use **Choose file** for the entire Stock Overview workbook. Custom mapping omits workbook-specific checks, targets and fee defaults. The SHARES and PROFIT CALCULATOR summary sheets cannot be selected as transaction tables. Both workflows require review and confirmation.
+
 Use a header row in a UTF-8 CSV, tab-separated text or Excel sheet. Use yyyy-MM-dd dates, optional 24-hour times, and a decimal point. Slash dates are read day first. CSV fields containing commas need double quotes. Accepted examples below are **headers only**.
 
 ```csv
@@ -63,7 +67,7 @@ The statement comparison marks new trades, matched rows, potential fee or quanti
 
 ## Exports
 
-Choose the report, period, portfolio, account and applicable company or side in **Reports**. Closing balances include earlier history. Activity reports use both selected dates. Sort the table before exporting if needed. PDF and Excel display the scope and method. CSV exports the table with machine-readable headers and quotes all fields. Suspicious spreadsheet formula prefixes in CSV text receive an apostrophe. Excel values exceeding 15 significant digits remain text to preserve precision. Use the built-in print dialog for Windows font rendering, including Sinhala. PDF output uses Arial and can have limited complex-script coverage.
+Choose the report, period, portfolio, account and applicable company or side in **Reports**. Closing balances include earlier history. Activity reports use both selected dates. Sort the table before exporting if needed. PDF and Excel display the scope and method. CSV exports the table with machine-readable headers and quotes all fields. Suspicious spreadsheet formula prefixes in CSV text receive an apostrophe. Excel values exceeding 15 significant digits remain text to preserve precision. Sinhala PDF pages use Windows text shaping and are saved as images. Use Excel or CSV for searchable data.
 
 Choose a new destination name for each Excel export. EquityFlow refuses to replace any existing Excel workbook, including an original that has not been migrated. Store exports privately. They are plain files and do not inherit database or backup encryption. MoneyFlow JSON is an export only.
 

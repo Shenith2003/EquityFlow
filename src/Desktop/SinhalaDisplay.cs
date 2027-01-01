@@ -25,21 +25,27 @@ public sealed class SinhalaCell : IValueConverter
     {
         if(value is bool b)return b?"ඔව්":"නැත";
         if(value is Enum type)return Lexicon.Translate(type.ToString());
+        if(value is string column && field=="Mapping")return column switch
+        {
+            "Ignore"=>"නොසලකන්න","Other"=>"වෙනත් ගාස්තු","State"=>"තත්ත්වය",
+            "Ordered"=>"ඇණවුම් කළ දිනය","Filled"=>"ගනුදෙනු දිනය","Settlement"=>"පියවීමේ දිනය",
+            _=>UI.Heading(column)
+        };
         if(value is not string s || !HasLabels(typeof(string),field))return value;
         if(field=="Status" && s.StartsWith("Partial  ",StringComparison.Ordinal))
             return "අර්ධ වශයෙන්  "+s["Partial  ".Length..];
         return Lexicon.Translate(s);
     }
 
-    public static void Bind(ComboBox control)
+    public static void Bind(ComboBox control,string field="Type")
     {
         // Only the item template is localized. The header and callback read the original SelectedItem.
         var label = new FrameworkElementFactory(typeof(TextBlock));
-        label.SetBinding(TextBlock.TextProperty,new Binding {Converter=Instance, ConverterParameter="Type", Mode=BindingMode.OneWay});
+        label.SetBinding(TextBlock.TextProperty,new Binding {Converter=Instance, ConverterParameter=field, Mode=BindingMode.OneWay});
         label.SetValue(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis);
         label.SetBinding(FrameworkElement.ToolTipProperty,new Binding {RelativeSource=RelativeSource.Self,Path=new PropertyPath(TextBlock.TextProperty)});
         control.ItemTemplate = new DataTemplate { VisualTree=label };
-        void Name() => AutomationProperties.SetHelpText(control,Lexicon.Translate(control.SelectedItem?.ToString() ?? ""));
+        void Name() => AutomationProperties.SetHelpText(control,Display(control.SelectedItem ?? "",field).ToString());
         control.SelectionChanged+=(_,_)=>Name();
         Name();
     }

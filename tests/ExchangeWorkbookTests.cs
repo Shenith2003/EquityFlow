@@ -53,6 +53,12 @@ public class ExchangeWorkbookTests
                 Sheet("SHARES", ["SECURITY","NAME","TOTAL QTY","TOTAL OF BUY","TOTAL OF SELL"], ["ABC.N","Demo","7","10","3"]);
                 Sheet("PROFIT CALCULATOR", ["SECURITY","NAME"], ["ABC.N","Demo","7","","","176.4","0.12","","","","2"]);
             }
+            var sheetsForMapping=Importer.MappingSheets(file);
+            Assert.Equal(["DEPOSIT","2024 RECORDS","2025 RECORDS","DIVIDENDS"], sheetsForMapping.Select(s=>s.Name));
+            var deposits=sheetsForMapping[0];
+            var mapped=Importer.PreviewMapping(deposits,1,deposits.Columns(1).ToDictionary(c=>c.Index,c=>c.Suggested),
+                file,new Book(),"p","a");
+            Assert.Equal(800m,Assert.Single(mapped.Changes().OfType<Entry>()).Amount);
             var portfolio = new Portfolio("Synthetic migration test");
             var account = new Account("Test");
             using (var store = new Store(db))

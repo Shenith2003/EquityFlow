@@ -37,8 +37,8 @@ public partial class Shell
         string source=L("Source label","මූලාශ්‍ර නම"),bank=L("Bank in MoneyFlow","MoneyFlow බැංකු ගිණුම"),
             mirror=L("Broker in MoneyFlow","MoneyFlow තැරැව් ගිණුම"),date=L("MoneyFlow date format","MoneyFlow දින ආකෘතිය");
         f.Text(source,vm.Get("Bridge.Source."+a,"MoneyFlow"));
-        f.Field(bank,Pick(sheet.Accounts,vm.Get("Bridge.Bank."+a)));
-        f.Field(mirror,Pick(sheet.Accounts,vm.Get("Bridge.Mirror."+a)));
+        f.Field(bank,Pick(sheet.Accounts,vm.Get("Bridge.Bank."+a),localize:false));
+        f.Field(mirror,Pick(sheet.Accounts,vm.Get("Bridge.Mirror."+a),localize:false));
         f.Choice(date,MoneyFlowBridge.DateFormats,vm.Get("Bridge.Format."+a));
         f.Note(L("Only balanced, two-sided transfers are eligible. Same-day matches and reversals are held. Check the date format before continuing.",
             "ගිණුම් දෙකෙහි හර සහ බැර අගයන් ගැළපිය යුතුය. සමාන සහ ආපසු හැරවූ ගනුදෙනු රඳවා ගනියි. දින ආකෘතිය පරීක්ෂා කරන්න."));

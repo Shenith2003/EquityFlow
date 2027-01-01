@@ -211,6 +211,11 @@ public static partial class Importer
             plan.Mappings.Add($"{table.Name} • " + string.Join(", ", map.Select(p => $"{header[p.Value]} → {p.Key}")));
             if (trades) ReadRates(table, int.Parse(year.Groups[1].Value, Invariant));
             bool prices = map.ContainsKey("Close") || (!map.ContainsKey("Side") && map.ContainsKey("Price") && !map.ContainsKey("Quantity"));
+            if(prices && (!IsPriceList(map.Keys.ToHashSet()) || map.ContainsKey("Date") && map.ContainsKey("Filled")))
+            {
+                plan.Warnings.Add($"{table.Name} • Ambiguous price or transaction columns. Use Map columns to select one price and one date, or import trades separately.");
+                return;
+            }
             bool dividendSheet = sheet == "DIVIDENDS" || map.ContainsKey("Dividend");
             if (dividendSheet && !map.ContainsKey("Destination"))
                 plan.Warnings.Add($"No dividend destination column. Selected {(toBank ? "bank" : "broker")} for received dividends.");
