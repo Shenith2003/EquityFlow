@@ -1,0 +1,13 @@
+#!/bin/sh
+# Local opt-in for this EquityFlow checkout. Never stage files automatically.
+set -eu
+branch=$(rtk proxy git symbolic-ref --quiet --short HEAD) || exit 0
+remote=$(rtk proxy git remote get-url --push origin) || exit 1
+case "$remote" in
+  https://github.com/Shenith2003/EquityFlow.git|git@github.com:Shenith2003/EquityFlow.git) ;;
+  *) echo "Push skipped. Verify the EquityFlow origin URL." >&2; exit 1 ;;
+esac
+if ! rtk proxy git push --set-upstream origin "HEAD:refs/heads/$branch"; then
+    echo "EquityFlow commit saved locally. Push failed. Run rtk git push -u origin $branch after resolving the issue." >&2
+    exit 1
+fi
