@@ -11,6 +11,8 @@
 
 If the page you want is below the window, scroll over the left rail or choose **More sections**. The menu icon collapses the rail. **Ctrl K** searches pages, names, references and notes in the current scope. **Ctrl N** creates a trade, **Ctrl I** opens import, **Ctrl D** returns to the dashboard and **Ctrl L** locks the app. Double-click a table row or press Enter to open its detail where indicated. Use the ellipsis to choose columns or save a filter. Clear the filter and save again to reset it.
 
+In **CSE market**, open a company and choose **Add favorite**. The star marks it across sessions. Use **Favorites** to see just those companies and **All securities** to return. To save a table layout, resize and rearrange headers or sort a column, then open the ellipsis and choose Save. **Reset table** clears saved layout and filter choices.
+
 ## Trade, cash and settlement
 
 Choose **New trade**, then buy, sell, opening shares or share transfer. Use local dates in `yyyy-MM-dd` with optional `HH:mm:ss`. Check that events on the same day have the right sequence. Set the original order date and actual execution date separately. Enter the actual commission explicitly, including 0 when applicable. **Use fee schedule** populates an estimate that you can edit. A blank settlement date settles immediately for this ledger. There is no assumed exchange holiday calendar.

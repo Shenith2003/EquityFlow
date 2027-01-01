@@ -5,6 +5,8 @@ public partial class Shell
     bool fetching;
     DateTime retry=DateTime.MinValue;
     string feedError="";
+    bool favoritesOnly;
+    bool Favorite(string code)=>vm.Get("Favorite."+code)=="yes";
     void FeedSettings()
     {
         var f=new Form(this,"Authorized price feed",545,580);
@@ -50,16 +52,17 @@ public partial class Shell
     }
     FrameworkElement MarketPage()
     {
-        var quotes=book.Securities.Select(c=>{
+        var quotes=book.Securities.Where(c=>!favoritesOnly||Favorite(c.Code)).Select(c=>{
             var p=vm.Prices(c.Code).LastOrDefault();
-            return new{c.Code,c.Name,Price=p?.Close,Change=Pct(Change(c.Code)),AsOf=p?.Date,Source=p?.Source??"Unavailable",
+            return new{c.Code,c.Name,Favorite=Favorite(c.Code)?"★":"",Price=p?.Close,Change=Pct(Change(c.Code)),AsOf=p?.Date,Source=p?.Source??"Unavailable",
               Age=p==null?"—":(vm.AsOf-p.Date.Date).Days+" d",c.Sector,c.Class,p?.Volume,p?.MarketCap,c.Tags};
-        }).OrderBy(x=>x.Code);
+        }).OrderByDescending(x=>x.Favorite.Length).ThenBy(x=>x.Code);
         var notices=vm.Items("Notice").ToList();
         return Col(Bar(Btn("＋  Price",()=>PriceEdit(),true),Btn("Add company",()=>CompanyEdit()),Btn("Import prices",ImportFile),Btn("Refresh",()=>Fetch(true)),Btn("Data source",FeedSettings),
-            Btn("Research",()=>ResearchEdit()),Btn("Announcement",()=>ItemEdit(new Item("Notice","",Date:DateTime.Today)))).Gap(bottom:8),
+            Btn("Research",()=>ResearchEdit()),Btn("Announcement",()=>ItemEdit(new Item("Notice","",Date:DateTime.Today))),
+            Btn(favoritesOnly?L("All securities","සියලු කොටස්"):L("★  Favorites","★  ප්‍රියතම"),()=>{favoritesOnly=!favoritesOnly;Render();})).Gap(bottom:8),
             Txt((vm.Store.GetSecret("Feed")==""?"Offline   •   Manual and imported prices":vm.Get("MarketStatus","Status unavailable")+"   •   Last success "+vm.Get("LastRefresh","—"))+"    "+feedError,13,"Soft").Gap(bottom:12),
-            GridList("Securities & indices",quotes,x=>Details(x.Code),340,"Enter a security or index (ASPI or S&P SL20), or import a price file.").Gap(bottom:14),
+            GridList("Securities & indices",quotes,x=>Details(x.Code),340,favoritesOnly?"Open All securities, choose a company and select Add favorite.":"Enter a security or index (ASPI or S&P SL20), or import a price file.").Gap(bottom:14),
             ResearchGrid().Gap(bottom:14),
             GridList("Announcements and disclosures",notices.Select(x=>new{_=x,x.Date,x.Code,x.Name,x.Category,x.Link,x.Notes}),x=>ItemEdit(x._)));
     }
@@ -97,6 +100,8 @@ public partial class Shell
         var f=new Form(this,code+"    /    "+vm.Name(code),990,780);
         f.Note($"{c?.Exchange}    •    {c?.Sector}    •    {c?.Class}    •    {c?.Tags}\n{c?.Notes}");
         void Next(Action a){f.Close();a();}
+        f.Footer.Children.Add(Btn(Favorite(code)?L("★  Remove favorite","★  ඉවත් කරන්න"):L("☆  Add favorite","☆  ප්‍රියතම ලෙස එක් කරන්න"),
+            ()=>Next(()=>vm.Set("Favorite."+code,Favorite(code)?"no":"yes"))));
         f.Add(Bar(Btn("New trade",()=>Next(()=>Trade(code)),true),Btn("Price",()=>Next(()=>PriceEdit(code))),Btn("Profile",()=>Next(()=>CompanyEdit(c))),
             Btn("Research",()=>Next(()=>ResearchEdit(code))),Btn("Journal",()=>Next(()=>ItemEdit(new Item("Journal","",vm.P??"",Code:code,Date:DateTime.Today)))),
             Btn("Watch",()=>Next(()=>ItemEdit(new Item("Watch","",Code:code)))),Btn("Alert",()=>Next(()=>ItemEdit(new Item("Alert","",vm.P??"",vm.A??"",code))))));

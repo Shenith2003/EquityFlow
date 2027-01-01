@@ -5,6 +5,8 @@ using System.Windows.Automation;
 using System.Windows.Controls.Primitives;
 using System.Text.RegularExpressions;
 using System.Reflection;
+using System.ComponentModel;
+using System.Text.Json;
 
 namespace EquityFlow;
 
@@ -117,7 +119,13 @@ public partial class Shell : Window
             more.Visibility=scroll.VerticalOffset<scroll.ScrollableHeight-1?Visibility.Visible:Visibility.Collapsed;
         };
         d.Children.Add(scroll);
-        if(vm.Page!=19)n.Loaded+=(_,_)=>n.Children.OfType<Button>().ElementAt(vm.Page).BringIntoView();
+        int current=vm.Page;
+        if(current!=19)n.Loaded+=(_,_)=>n.Dispatcher.InvokeAsync(()=>{
+            if(!n.IsLoaded)return;
+            var selected=n.Children.OfType<Button>().ElementAt(current);
+            var y=selected.TranslatePoint(new Point(0,0),n).Y;
+            scroll.ScrollToVerticalOffset(Math.Max(0,y-scroll.ViewportHeight*.45));
+        },DispatcherPriority.Loaded);
         return d;
     }
     FrameworkElement Header()
@@ -163,16 +171,45 @@ public partial class Shell : Window
         }
         filterBox.TextChanged+=(_,_)=>{temporary[key]=filterBox.Text;Apply();};
         var hidden=vm.Get(key).Split('|');
-        foreach(var c in grid.Columns)if(hidden.Contains(c.Header))c.Visibility=Visibility.Collapsed;
+        foreach(var c in grid.Columns)if(hidden.Contains(c.SortMemberPath)||hidden.Contains(c.Header))c.Visibility=Visibility.Collapsed;
+        var layout=vm.Get(key+".layout");
+        if(layout!=""&&filter)
+        {
+            try
+            {
+                var saved=JsonSerializer.Deserialize<ColumnChoice[]>(layout);
+                if(saved!=null && saved.Length==grid.Columns.Count && saved.Select(x=>x.Field).Distinct().Count()==saved.Length &&
+                   saved.All(x=>grid.Columns.Any(c=>c.SortMemberPath==x.Field))){
+                    foreach(var pref in saved)
+                    {
+                        var column=grid.Columns.Single(c=>c.SortMemberPath==pref.Field);
+                        column.DisplayIndex=Array.IndexOf(saved,pref);
+                        if(pref.Width>0)column.Width=new DataGridLength(Math.Clamp(pref.Width,76,480));
+                        if(pref.Direction.HasValue && Enum.IsDefined(pref.Direction.Value)){
+                            column.SortDirection=pref.Direction;
+                            grid.Items.SortDescriptions.Add(new SortDescription(pref.Field,pref.Direction.Value));
+                        }
+                    }
+                }
+            }catch(JsonException){/* Invalid layout preferences cannot block ledger access. */}
+        }
         void Options()
         {
             var f=new Form(this,"Table preferences",435,560);
-            f.Note("Save the current filter and select columns to show.");
-            var checks=grid.Columns.Select(c=>new CheckBox{Content=c.Header,Foreground=B("Ink"),IsChecked=c.Visibility==Visibility.Visible,Margin=new(0,4,0,4)}).ToArray();
+            f.Note(L("Save the current filter, column order, custom widths and sorting. Select columns to show.","පෙරහන, තීරු අනුපිළිවෙළ, පළල සහ වර්ග කිරීම සුරකින්න. පෙන්විය යුතු තීරු තෝරන්න."));
+            var checks=grid.Columns.Select(c=>new CheckBox{Content=c.Header,Tag=c.SortMemberPath,Foreground=B("Ink"),IsChecked=c.Visibility==Visibility.Visible,Margin=new(0,4,0,4)}).ToArray();
             foreach(var c in checks)f.Add(c);
+            f.Footer.Children.Add(Btn(L("Reset table","යළි සකසන්න"),()=>{
+                temporary.Remove(key);vm.Set(key,"");vm.Set(key+".filter","");vm.Set(key+".layout","");
+                f.Close();Render();
+            }));
             if(f.Run(()=>{
                 if(!checks.Any(x=>x.IsChecked==true))throw new ArgumentException("Select at least one column.");
-                vm.Set(key,string.Join("|",checks.Where(c=>c.IsChecked!=true).Select(c=>c.Content)));vm.Set(key+".filter",filterBox.Text);return true;
+                var prefs=grid.Columns.OrderBy(c=>c.DisplayIndex)
+                    .Select(c=>new ColumnChoice(c.SortMemberPath,c.Width.IsAbsolute?c.Width.Value:0,c.SortDirection));
+                vm.Set(key+".layout",JsonSerializer.Serialize(prefs));
+                vm.Set(key,string.Join("|",checks.Where(c=>c.IsChecked!=true).Select(c=>c.Tag)));
+                vm.Set(key+".filter",filterBox.Text);return true;
             }))for(int j=0;j<grid.Columns.Count;j++)grid.Columns[j].Visibility=checks[j].IsChecked==true?Visibility.Visible:Visibility.Collapsed;
         }
         var right=filter?Row(count.Gap(right:9),filterBox,Btn("⋯",Options,false,"Columns and saved filter").Gap(7)):Row();
@@ -186,6 +223,7 @@ public partial class Shell : Window
         }
         return Card(wrap,16);
     }
+    record ColumnChoice(string Field,double Width,ListSortDirection? Direction);
     void Search()
     {
         var f=new Form(this,L("Search EquityFlow","සොයන්න"),760,560);

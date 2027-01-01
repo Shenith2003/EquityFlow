@@ -1,5 +1,6 @@
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
+using System.Windows.Automation;
 
 namespace EquityFlow;
 public partial class Shell
@@ -35,6 +36,7 @@ public partial class Shell
                 foreach(var id in Enumerable.Range(0,pages.Length)){
                     Go(id);
                     await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
+                    await Task.Delay(180);
                     UpdateLayout();
                     if(id is 0 or 1 or 2 or 8 or 16 or 17 or 19){
                         var bmp=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
@@ -44,8 +46,39 @@ public partial class Shell
                     File.AppendAllText(log,$"{mode}  {id}   {pages[id]}\n");
                 }
             }
-            File.AppendAllText(log,"PASS\n");
+            vm.Set("Language","English");
+            Theme("Light");
+            for(int i=0;i<ReportNames.Length;i++){
+                reportIndex=i;Go(16);UpdateLayout();
+                File.AppendAllText(log,"Report   "+ReportNames[i]+"\n");
+            }
+            Go(8);
+            UpdateLayout();
+            var dropdown=Descendants(this).OfType<ComboBox>().First(x=>AutomationProperties.GetName(x)=="Calculator");
+            for(int i=0;i<dropdown.Items.Count;i++){
+                dropdown.SelectedIndex=i;UpdateLayout();
+                File.AppendAllText(log,"Calculator   "+dropdown.SelectedItem+"\n");
+            }
+            var paper=new Portfolio("Simulation test",true);
+            vm.Save(paper,new Entry{PortfolioId=paper.Id,AccountId=vm.A!,Kind=Kind.OpeningCash,Amount=8000,Date=DateTime.Today});
+            vm.P=paper.Id;vm.Refresh();Go(0);UpdateLayout();
+            if(snap.Equity!=8000 || snap.Holdings.Count!=0)throw new InvalidOperationException("Incorrect simulated balance.");
+            vm.P=null;vm.Refresh();Go(0);UpdateLayout();
+            if(snap.Equity!=5343m||snap.Cash!=3663m)throw new InvalidOperationException("Real consolidation includes test simulation.");
+            vm.Set("Favorite.TEST","yes");favoritesOnly=true;
+            vm.Load();Go(6);UpdateLayout();
+            if(!Favorite("TEST"))throw new InvalidOperationException("Favorite did not persist.");
+            File.AppendAllText(log,"Simulation and consolidation verified\nPASS\n");
             Application.Current.Shutdown(0);
         }catch(Exception e){File.WriteAllText("smoke-error.log",e.ToString());Application.Current.Shutdown(2);}
+    }
+    static IEnumerable<DependencyObject> Descendants(DependencyObject parent)
+    {
+        for(int n=0;n<VisualTreeHelper.GetChildrenCount(parent);n++)
+        {
+            var child=VisualTreeHelper.GetChild(parent,n);
+            yield return child;
+            foreach(var nested in Descendants(child))yield return nested;
+        }
     }
 }
