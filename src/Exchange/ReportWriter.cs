@@ -31,7 +31,9 @@ public static class ReportWriter
                 case ".csv": Csv(tmp, columns, body); break;
                 default: throw new NotSupportedException("Choose .xlsx, .pdf or .csv.");
             }
-            File.Move(tmp, full, true);
+            // A workbook may be the original data source even before the first migration.
+            // Create-only is enforced at the filesystem boundary to close the dialog/write race.
+            File.Move(tmp, full, !Path.GetExtension(full).Equals(".xlsx", StringComparison.OrdinalIgnoreCase));
         }
         finally { File.Delete(tmp); }
     }

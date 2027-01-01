@@ -63,7 +63,14 @@ public static class UI
     }
     public static ScrollViewer Scroll(UIElement child)=>new(){Content=child,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
     public static string? OpenFile(string filter="All files|*.*"){var d=new OpenFileDialog{Filter=filter};return d.ShowDialog()==true?d.FileName:null;}
-    public static string? OutFile(string name,string filter){var d=new SaveFileDialog{Filter=filter,FileName=name};return d.ShowDialog()==true?d.FileName:null;}
+    public static string? OutFile(string name,string filter)
+    {
+        var d=new SaveFileDialog{Filter=filter,FileName=name,DefaultExt=Path.GetExtension(name)};
+        if(d.ShowDialog()!=true)return null;
+        if(!Path.GetExtension(name).Equals(Path.GetExtension(d.FileName),StringComparison.OrdinalIgnoreCase))
+            throw new ArgumentException("Save this export with the "+Path.GetExtension(name)+" extension.");
+        return d.FileName;
+    }
     public static string Title(string key)=>Regex.Replace(key.Replace("_"," "),"(?<=[a-z])(?=[A-Z])"," ");
     public static DataGrid Table<T>(IEnumerable<T> source,double height=340,Action<T>? select=null)
     {

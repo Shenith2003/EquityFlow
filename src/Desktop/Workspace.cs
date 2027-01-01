@@ -117,6 +117,7 @@ public sealed class Workspace(Store store) : ObservableObject
     public void MoneyFlow(string path)
     {
         if(Paper)throw new InvalidOperationException("Switch to a real portfolio to export.");
+        if(!Path.GetExtension(path).Equals(".json",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Use a JSON file for the MoneyFlow export.");
         var events=Current.Ledger.Where(x=>x.Entry.Date.Date>=From && (x.Entry.Kind is Kind.Deposit or Kind.Withdrawal or Kind.Dividend || x.Fees!=0))
           .Select(x=>new {id=x.Entry.Id, origin="EquityFlow",x.Entry.PortfolioId,x.Entry.AccountId,date=x.Entry.Date,kind=x.Entry.Kind.ToString(),
           transferReference=x.Entry.Reference,brokerCash=x.Entry.Kind is Kind.Deposit or Kind.Withdrawal ? x.Amount:0,dividend=x.Dividend,x.Entry.ToBank,

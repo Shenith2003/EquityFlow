@@ -60,9 +60,8 @@ public partial class Shell
                 if (file == null) return;
                 if (!Path.GetExtension(file).Equals("." + ext, StringComparison.OrdinalIgnoreCase))
                     throw new ArgumentException($"Choose a .{ext} file.");
-                if (ext == "xlsx" && File.Exists(file) && book.Items.Any(i => i.Type == "Import" &&
-                    string.Equals(i.Name, Path.GetFileName(file), StringComparison.OrdinalIgnoreCase)))
-                    throw new InvalidOperationException("Choose a new name to protect your source workbook.");
+                if (ext == "xlsx" && File.Exists(file))
+                    throw new InvalidOperationException("Choose a new file name. Existing Excel workbooks are protected from replacement.");
                 string[] fields = headings;
                 object?[][] values = Values();
                 if (ext == "csv" && vm.Paper)

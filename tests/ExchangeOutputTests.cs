@@ -6,6 +6,20 @@ namespace EquityFlow;
 public class ExchangeOutputTests
 {
     [Fact]
+    public void ExcelExportsNeverReplaceAnExistingWorkbook()
+    {
+        string file = Path.Combine(Path.GetTempPath(), Guid.NewGuid() + ".XLSX");
+        try
+        {
+            ReportWriter.Write(file,"First","Synthetic fixture",["Amount"],[[10m]]);
+            var original = File.ReadAllBytes(file);
+            Assert.Throws<IOException>(() => ReportWriter.Write(file,"Second","Synthetic fixture",["Amount"],[[11m]]));
+            Assert.Equal(original, File.ReadAllBytes(file));
+        }
+        finally { File.Delete(file); }
+    }
+
+    [Fact]
     public void ExcelAndCsvRoundTripPreserveQuotedFieldsDatesAndFees()
     {
         string[] headers = ["Date", "Side", "Code", "Quantity", "Price", "Fee", "Reference", "Notes"];
