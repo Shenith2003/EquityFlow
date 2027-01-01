@@ -1,0 +1,18 @@
+<WixLocalization xmlns="http://wixtoolset.org/schemas/v4/wxl" Culture="en-US">
+  <String Id="BrowseDlgTitle" Value="{\WixUI_Font_Title}Choose a local folder"/>
+  <String Id="BrowseDlgDescription" Value="Create a new folder or select an existing one."/>
+  <String Id="VerifyReadyDlgInstallTitle" Value="{\WixUI_Font_Title}Ready to install EquityFlow"/>
+  <String Id="VerifyReadyDlgInstallText" Value="Install EquityFlow [ProductVersion] for this Windows account.&#13;&#10;&#13;&#10;[INSTALLDIR]&#13;&#10;&#13;&#10;Close any open EquityFlow windows before continuing."/>
+  <String Id="VerifyReadyDlgRepairTitle" Value="{\WixUI_Font_Title}Repair EquityFlow"/>
+  <String Id="VerifyReadyDlgRepairText" Value="Close EquityFlow before you begin. Setup will restore the application files in [INSTALLDIR]"/>
+  <String Id="VerifyReadyDlgRemoveTitle" Value="{\WixUI_Font_Title}Remove EquityFlow"/>
+  <String Id="VerifyReadyDlgRemoveText" Value="Setup will remove the application files and Start menu shortcut. Your portfolio database and backups will stay on this computer."/>
+  <String Id="ExitDialogTitle" Value="{\WixUI_Font_Bigger}Setup complete"/>
+  <String Id="ExitDialogDescription" Value="Select Finish to close setup. Your portfolio data remains in its own folder."/>
+  <String Id="FatalErrorTitle" Value="{\WixUI_Font_Bigger}Setup could not finish"/>
+  <String Id="FatalErrorDescription1" Value="Close EquityFlow and check that you can write to the selected folder before trying again."/>
+  <String Id="FatalErrorDescription2" Value="Select Finish to close setup."/>
+  <String Id="UserExitTitle" Value="{\WixUI_Font_Bigger}Setup canceled"/>
+  <String Id="UserExitDescription1" Value="You can run this installer again whenever you are ready."/>
+  <String Id="UserExitDescription2" Value="Select Finish to close setup."/>
+</WixLocalization>

@@ -29,8 +29,12 @@ try {
         rtk dotnet tool install wix --tool-path .tools --version 5.0.2
         if ($LASTEXITCODE -ne 0){throw 'Installing WiX failed.'}
     }
+    . "$PSScriptRoot/../installer/WizardAssets.ps1"
+    $art = Join-Path $PWD 'artifacts/obj/wizard'
+    New-EquityFlowWizardAssets $art
+    $extension = Get-EquityFlowUiExtension
     if ($sign) { Set-EquityFlowSignature $tool $CertificateThumbprint $TimestampServer $exe }
-    rtk proxy .tools/wix.exe build installer/EquityFlow.wxs -arch x64 -d "EquityFlowVersion=$version" -intermediateFolder artifacts/obj -o artifacts/EquityFlow-Setup-x64.msi
+    rtk proxy .tools/wix.exe build installer/EquityFlow.wxs installer/Wizard.wxs installer/Wizard.en-us.wxl -culture en-US -arch x64 -ext $extension -d "Art=$art" -d "EquityFlowVersion=$version" -intermediateFolder artifacts/obj -o artifacts/EquityFlow-Setup-x64.msi
     if($LASTEXITCODE -ne 0){throw 'Building the MSI failed.'}
     if ($sign) { Set-EquityFlowSignature $tool $CertificateThumbprint $TimestampServer (Resolve-Path -LiteralPath artifacts/EquityFlow-Setup-x64.msi).Path }
     . "$PSScriptRoot/Checksums.ps1"

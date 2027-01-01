@@ -1,0 +1,112 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Fragment>
+    <WixVariable Id="WixUIDialogBmp" Value="$(var.Art)\dialog.bmp"/>
+    <WixVariable Id="WixUIBannerBmp" Value="$(var.Art)\banner.bmp"/>
+    <UIRef Id="WixUI_Common"/>
+    <UI Id="EquityFlowWizard">
+      <TextStyle Id="WixUI_Font_Normal" FaceName="Segoe UI" Size="9" Red="30" Green="41" Blue="59"/>
+      <TextStyle Id="WixUI_Font_Bigger" FaceName="Segoe UI" Size="15" Bold="yes" Red="15" Green="23" Blue="42"/>
+      <TextStyle Id="WixUI_Font_Title" FaceName="Segoe UI" Size="11" Bold="yes" Red="15" Green="23" Blue="42"/>
+      <TextStyle Id="StepLabel" FaceName="Segoe UI" Size="9" Bold="yes" Red="29" Green="78" Blue="216"/>
+      <TextStyle Id="HelpText" FaceName="Segoe UI" Size="9" Red="71" Green="85" Blue="105"/>
+      <Property Id="DefaultUIFont" Value="WixUI_Font_Normal"/>
+      <Property Id="WIXUI_INSTALLDIR" Value="INSTALLDIR"/>
+      <Property Id="ARPNOMODIFY" Value="1"/>
+
+      <DialogRef Id="ErrorDlg"/>
+      <DialogRef Id="FatalError"/>
+      <DialogRef Id="FilesInUse"/>
+      <DialogRef Id="MsiRMFilesInUse"/>
+      <DialogRef Id="PrepareDlg"/>
+      <DialogRef Id="ProgressDlg"/>
+      <DialogRef Id="ResumeDlg"/>
+      <DialogRef Id="UserExit"/>
+      <DialogRef Id="DiskCostDlg"/>
+      <DialogRef Id="BrowseDlg"/>
+      <DialogRef Id="VerifyReadyDlg"/>
+      <DialogRef Id="ExitDialog"/>
+
+      <Dialog Id="EquityWelcome" Width="370" Height="270" Title="EquityFlow Setup">
+        <Control Id="Next" Type="PushButton" X="211" Y="242" Width="80" Height="19" Default="yes" Text="&amp;Continue">
+          <Publish Event="NewDialog" Value="EquityLocation"/>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="296" Y="242" Width="62" Height="19" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg"/>
+        </Control>
+        <Control Id="Cover" Type="Bitmap" X="0" Y="0" Width="370" Height="234" TabSkip="yes" Text="WixUI_Bmp_Dialog"/>
+        <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0"/>
+        <Control Id="Version" Type="Text" X="136" Y="24" Width="220" Height="17" Transparent="yes" Text="{\StepLabel}WINDOWS  x64     /     VERSION  [ProductVersion]"/>
+        <Control Id="WelcomeHeading" Type="Text" X="136" Y="50" Width="223" Height="30" Transparent="yes" Text="{\WixUI_Font_Bigger}Set up EquityFlow" HideCondition="WIX_UPGRADE_DETECTED"/>
+        <Control Id="UpdateHeading" Type="Text" X="136" Y="50" Width="223" Height="30" Transparent="yes" Hidden="yes" Text="{\WixUI_Font_Bigger}Update EquityFlow" ShowCondition="WIX_UPGRADE_DETECTED"/>
+        <Control Id="Intro" Type="Text" X="136" Y="87" Width="212" Height="56" Transparent="yes" Text="Track your CSE holdings, trades and dividends in one place. You can manage your portfolio offline."/>
+        <Control Id="Scope" Type="Text" X="136" Y="153" Width="210" Height="66" Transparent="yes" Text="{\HelpText}Setup applies to your Windows account. Your portfolio and backups stay separate from the app files."/>
+      </Dialog>
+
+      <Dialog Id="EquityLocation" Width="370" Height="270" Title="EquityFlow Setup">
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="yes" Text="WixUI_Bmp_Banner"/>
+        <Control Id="Heading" Type="Text" X="17" Y="6" Width="285" Height="15" Transparent="yes" Text="{\WixUI_Font_Title}Choose an installation folder"/>
+        <Control Id="Step" Type="Text" X="17" Y="24" Width="265" Height="15" Transparent="yes" Text="{\HelpText}EquityFlow  /  [ProductVersion]"/>
+        <Control Id="Label" Type="Text" X="18" Y="63" Width="326" Height="16" Text="{\StepLabel}&amp;Application folder"/>
+        <Control Id="Folder" Type="PathEdit" X="18" Y="82" Width="265" Height="19" Property="WIXUI_INSTALLDIR" Indirect="yes"/>
+        <Control Id="Browse" Type="PushButton" X="288" Y="82" Width="64" Height="19" Text="&amp;Browse...">
+          <Publish Property="_BrowseProperty" Value="INSTALLDIR" Order="1"/>
+          <Publish Event="SpawnDialog" Value="BrowseDlg" Order="2"/>
+        </Control>
+        <Control Id="Hint" Type="Text" X="18" Y="111" Width="329" Height="36" Text="Choose a dedicated folder on a local drive where your Windows account can write files."/>
+        <Control Id="Separator" Type="Line" X="18" Y="156" Width="334" Height="0"/>
+        <Control Id="Data" Type="Text" X="18" Y="169" Width="325" Height="48" Text="{\HelpText}This location is for program files only. Manage the location of your encrypted database in Backup &amp; restore after installation." NoPrefix="yes"/>
+        <Control Id="Back" Type="PushButton" X="149" Y="242" Width="61" Height="19" Text="&amp;Back">
+          <Publish Event="NewDialog" Value="EquityWelcome"/>
+        </Control>
+        <Control Id="Next" Type="PushButton" X="215" Y="242" Width="76" Height="19" Default="yes" Text="&amp;Next">
+          <Publish Event="SetTargetPath" Value="INSTALLDIR" Order="1"/>
+          <Publish Event="DoAction" Value="WixUIValidatePath_X64" Order="2"/>
+          <Publish Event="SpawnDialog" Value="InvalidDirDlg" Condition="WIXUI_INSTALLDIR_VALID &lt;&gt; &quot;1&quot;" Order="3"/>
+          <Publish Event="SpawnDialog" Value="EquityDataFolder" Condition="WIXUI_INSTALLDIR_VALID = &quot;1&quot; AND INSTALLDIR ~&lt;&lt; EF_DATAROOT" Order="4"/>
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" Condition="WIXUI_INSTALLDIR_VALID = &quot;1&quot; AND NOT (INSTALLDIR ~&lt;&lt; EF_DATAROOT)" Order="5"/>
+        </Control>
+        <Control Id="Cancel" Type="PushButton" X="296" Y="242" Width="62" Height="19" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg"/>
+        </Control>
+        <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0"/>
+      </Dialog>
+      <Dialog Id="EquityDataFolder" Width="264" Height="95" Title="Application folder">
+        <Control Id="Note" Type="Text" X="14" Y="12" Width="234" Height="48" Text="Choose a folder outside the EquityFlow data directory to keep program files separate from personal records."/>
+        <Control Id="OK" Type="PushButton" X="101" Y="63" Width="62" Height="19" Default="yes" Cancel="yes" Text="OK">
+          <Publish Event="EndDialog" Value="Return"/>
+        </Control>
+      </Dialog>
+
+      <Dialog Id="EquityMaintenance" Width="370" Height="270" Title="EquityFlow Setup">
+        <Control Id="Banner" Type="Bitmap" X="0" Y="0" Width="370" Height="44" TabSkip="yes" Text="WixUI_Bmp_Banner"/>
+        <Control Id="Heading" Type="Text" X="17" Y="6" Width="265" Height="15" Transparent="yes" Text="{\WixUI_Font_Title}Manage EquityFlow"/>
+        <Control Id="Step" Type="Text" X="17" Y="24" Width="265" Height="15" Transparent="yes" Text="{\HelpText}Installed version  /  [ProductVersion]"/>
+        <Control Id="Repair" Type="PushButton" X="18" Y="72" Width="78" Height="22" Default="yes" Text="&amp;Repair">
+          <Publish Property="WixUI_InstallMode" Value="Repair" Order="1"/>
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="2"/>
+        </Control>
+        <Control Id="RepairText" Type="Text" X="112" Y="72" Width="235" Height="46" Text="Restore missing program files and the Start menu shortcut."/>
+        <Control Id="Separator" Type="Line" X="18" Y="124" Width="334" Height="0"/>
+        <Control Id="Remove" Type="PushButton" X="18" Y="153" Width="78" Height="22" Text="Re&amp;move">
+          <Publish Property="WixUI_InstallMode" Value="Remove" Order="1"/>
+          <Publish Event="NewDialog" Value="VerifyReadyDlg" Order="2"/>
+        </Control>
+        <Control Id="RemoveText" Type="Text" X="112" Y="153" Width="235" Height="55" Text="Remove EquityFlow from this Windows account. Keep your portfolio database, settings and backups."/>
+        <Control Id="Cancel" Type="PushButton" X="296" Y="242" Width="62" Height="19" Cancel="yes" Text="Cancel">
+          <Publish Event="SpawnDialog" Value="CancelDlg"/>
+        </Control>
+        <Control Id="Line" Type="Line" X="0" Y="234" Width="370" Height="0"/>
+      </Dialog>
+
+      <Publish Dialog="BrowseDlg" Control="OK" Event="DoAction" Value="WixUIValidatePath_X64" Order="3"/>
+      <Publish Dialog="BrowseDlg" Control="OK" Event="SpawnDialog" Value="InvalidDirDlg" Condition="WIXUI_INSTALLDIR_VALID &lt;&gt; &quot;1&quot;" Order="4"/>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="EquityLocation" Condition="NOT Installed" Order="1"/>
+      <Publish Dialog="VerifyReadyDlg" Control="Back" Event="NewDialog" Value="EquityMaintenance" Condition="Installed" Order="2"/>
+      <Publish Dialog="ExitDialog" Control="Finish" Event="EndDialog" Value="Return" Order="999"/>
+      <InstallUISequence>
+        <Show Dialog="EquityWelcome" Before="ProgressDlg" Condition="NOT Installed"/>
+        <Show Dialog="EquityMaintenance" Before="EquityWelcome" Condition="Installed AND NOT RESUME AND NOT Preselected"/>
+      </InstallUISequence>
+    </UI>
+  </Fragment>
+</Wix>

@@ -1,16 +1,17 @@
 # Exercise the production WiX recipe under a new installation identity.
-# All payloads, MSI logs and receipts remain under ignored artifacts/isolated.
+# All payloads, MSI logs and receipts remain under ignored artifacts/wizard.
 [CmdletBinding()]
-param()
+param([string]$PreviousPayload, [string]$CurrentPayload='artifacts/win-x64')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 . "$PSScriptRoot/Checksums.ps1"
 $root = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '..')).Path
 $id = [guid]::NewGuid().ToString('N')
 $name = "EquityFlow-Check-$id"
-$work = Join-Path $root "artifacts\isolated\$id"
+$work = Join-Path $root "artifacts\wizard\$id"
 $local = [Environment]::GetFolderPath('LocalApplicationData')
-$program = Join-Path $local "Programs\$name"
+$defaultProgram = Join-Path $local "Programs\$name"
+$program = Join-Path $work 'Custom location\Installed app'
 $data = Join-Path $local $name
 $marker = Join-Path $data 'synthetic-account.txt'
 $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) "$name.lnk"
@@ -53,13 +54,18 @@ function Assert-FixtureProperties([string]$File, [string]$Version, [string]$Code
     } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($database) }
 }
 
-function New-InstallerFixture([string]$Version) {
+function New-InstallerFixture([string]$Version, [string]$Payload) {
     $dir = Join-Path $work $Version
     [void][IO.Directory]::CreateDirectory($dir)
     $package = Join-Path $dir 'fixture.msi'
     $wxs = Join-Path $dir 'fixture.wxs'
     $guide = Join-Path $dir 'UserGuide.md'
     $product = [guid]::NewGuid().ToString().ToUpperInvariant()
+    foreach ($file in 'EquityFlow.exe','THIRD-PARTY-NOTICES.txt') {
+        Copy-Item -LiteralPath (Join-Path $Payload $file) -Destination (Join-Path $dir $file)
+    }
+    $actual = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $dir 'EquityFlow.exe')).ProductVersion.Split('+')[0]
+    if ($PreviousPayload -and $actual -ne $Version) { throw "The $Version fixture needs a $Version executable, found $actual." }
     Set-Content -LiteralPath $guide -Value "Synthetic installation marker $id $Version" -Encoding UTF8
     [xml]$recipe = Get-Content -LiteralPath (Join-Path $root 'installer\EquityFlow.wxs') -Raw -Encoding UTF8
     $packageNode = $recipe.Wix.Package
@@ -78,18 +84,20 @@ function New-InstallerFixture([string]$Version) {
     $directory.Name = $name
     $part.Guid = $component
     $part.RegistryValue.Key = "Software\$name\Installation"
+    $packageNode.SelectSingleNode(".//*[local-name()='RegistrySearch' and @Id='PreviousProgramDirectory']").SetAttribute('Key',"Software\$name\Installation")
+    $packageNode.SelectSingleNode(".//*[local-name()='SetProperty' and @Id='EF_DATAROOT']").SetAttribute('Value',"[LocalAppDataFolder]$name\")
     $part.Shortcut.Name = $name
     foreach ($file in $part.File) {
         $leaf = [IO.Path]::GetFileName($file.Source)
         if ($leaf -eq 'UserGuide.md') { $file.SetAttribute('Source', [string]$guide) }
-        elseif ($leaf -in 'EquityFlow.exe','THIRD-PARTY-NOTICES.txt') { $file.SetAttribute('Source', [string](Join-Path $work $leaf)) }
+        elseif ($leaf -in 'EquityFlow.exe','THIRD-PARTY-NOTICES.txt') { $file.SetAttribute('Source', [string](Join-Path $dir $leaf)) }
         else { throw "Unknown fixture payload $leaf" }
     }
     $recipe.Save($wxs)
-    rtk proxy .tools/wix.exe build $wxs -arch x64 -d "EquityFlowVersion=$Version" -intermediateFolder "$dir\obj" -o $package | Out-Host
+    rtk proxy .tools/wix.exe build $wxs installer/Wizard.wxs installer/Wizard.en-us.wxl -culture en-US -arch x64 -ext $extension -d "Art=$art" -d "EquityFlowVersion=$Version" -intermediateFolder "$dir\obj" -o $package | Out-Host
     if ($LASTEXITCODE -ne 0) { throw "Failed to build isolated MSI $Version." }
     [void](Assert-FixtureProperties $package $Version "{$product}")
-    return [pscustomobject]@{ File=$package; Code="{$product}"; Guide=$guide; Version=$Version }
+    return [pscustomobject]@{ File=$package; Code="{$product}"; Guide=$guide; Version=$Version; Folder=$dir; ExeVersion=$actual }
 }
 
 function Invoke-InstallerFixture($Fixture,[string]$Step,[switch]$Remove) {
@@ -100,9 +108,12 @@ function Invoke-InstallerFixture($Fixture,[string]$Step,[switch]$Remove) {
             throw 'Refusing to remove an unrelated installation.'
         }
         $action = @('/x', $Fixture.Code)
+    } elseif ($Step -eq 'repair') {
+        $action = @('/fa', ('"' + $Fixture.File + '"'))
     } else {
         $action = @('/i', ('"' + $Fixture.File + '"'))
     }
+    if ($Step -eq 'install') { $action += ('INSTALLDIR="' + $program + '"') }
     $arguments = $action + @('/qn','/norestart','/L*v',('"' + $log + '"'))
     $proc = Start-Process -FilePath "$env:SystemRoot\System32\msiexec.exe" -ArgumentList $arguments -PassThru -Wait -WindowStyle Hidden
     if ($proc.ExitCode -ne 0) { throw "Installer $Step returned $($proc.ExitCode). Review $log" }
@@ -123,7 +134,8 @@ function Confirm-InstallerFixture($Fixture) {
             throw 'Incorrect shortcut target.'
         }
     } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($shell) }
-    foreach ($source in (Join-Path $work 'EquityFlow.exe'), (Join-Path $work 'THIRD-PARTY-NOTICES.txt'), $Fixture.Guide) {
+    if (Test-Path -LiteralPath $defaultProgram) { throw 'The installer wrote to the default application folder.' }
+    foreach ($source in (Join-Path $Fixture.Folder 'EquityFlow.exe'), (Join-Path $Fixture.Folder 'THIRD-PARTY-NOTICES.txt'), $Fixture.Guide) {
         $target = Join-Path $program ([IO.Path]::GetFileName($source))
         if ((Get-EquityFlowChecksum $source) -ne (Get-EquityFlowChecksum $target)) {
             throw "Payload mismatch at $target."
@@ -138,17 +150,19 @@ function Confirm-DataMarker {
 Push-Location $root
 $fixtures = @()
 try {
-    foreach ($path in $program,$data,$shortcut,$key,$work) {
+    foreach ($path in $program,$defaultProgram,$data,$shortcut,$key,$work) {
         if (Test-Path -LiteralPath $path) { throw "Test location already exists: $path" }
     }
     [void][IO.Directory]::CreateDirectory($work)
     Write-LifecycleResult "Isolated per-user installation $id on $([Environment]::OSVersion.VersionString)"
-    foreach ($file in 'EquityFlow.exe','THIRD-PARTY-NOTICES.txt') {
-        Copy-Item -LiteralPath (Join-Path $root "artifacts\win-x64\$file") -Destination (Join-Path $work $file)
-    }
-    # Both versions use a snapshot of the application. The guide changes between builds.
-    $old = New-InstallerFixture '1.0.0'
-    $next = New-InstallerFixture '1.1.0'
+    . "$PSScriptRoot/../installer/WizardAssets.ps1"
+    $art = Join-Path $work 'art'
+    New-EquityFlowWizardAssets $art
+    $extension = Get-EquityFlowUiExtension
+    $baseline = if ($PreviousPayload) { $PreviousPayload } else { $CurrentPayload }
+    $old = New-InstallerFixture '1.1.0' $baseline
+    $next = New-InstallerFixture '1.2.0' $CurrentPayload
+    Write-LifecycleResult "Executable versions $($old.ExeVersion) to $($next.ExeVersion)"
     if ($old.Code -eq $next.Code) { throw 'A major upgrade requires different product IDs.' }
     foreach ($fixture in $next,$old) {
         if ((Get-MsiValue $installer ProductState @($fixture.Code)) -ne -1) { throw 'Fixture ID collision.' }
@@ -156,14 +170,21 @@ try {
     $fixtures = @($next,$old)
     Invoke-InstallerFixture $old 'install'
     Confirm-InstallerFixture $old
-    Write-LifecycleResult 'PASS install 1.0.0, per-user registration, shortcut and all file hashes'
+    Write-LifecycleResult 'PASS install 1.1.0 to a custom path, registration, shortcut and all file hashes'
     [void][IO.Directory]::CreateDirectory($data)
     Set-Content -LiteralPath $marker -Value $id -Encoding UTF8
     Invoke-InstallerFixture $next 'upgrade'
     Confirm-InstallerFixture $next
     if ((Get-MsiValue $installer ProductState @($old.Code)) -ne -1) { throw 'Previous installation is still registered.' }
     Confirm-DataMarker
-    Write-LifecycleResult 'PASS upgrade 1.1.0, prior registration removed, new payload installed, synthetic data preserved'
+    Write-LifecycleResult 'PASS unattended upgrade 1.2.0 without INSTALLDIR, custom path and synthetic data preserved'
+    $guide = Join-Path $program 'UserGuide.md'
+    if ((Get-EquityFlowChecksum $guide) -ne (Get-EquityFlowChecksum $next.Guide)) { throw 'Unexpected fixture guide.' }
+    Remove-Item -LiteralPath $guide
+    Invoke-InstallerFixture $next 'repair'
+    Confirm-InstallerFixture $next
+    Confirm-DataMarker
+    Write-LifecycleResult 'PASS repair, missing fixture guide restored in custom folder and synthetic data preserved'
     Invoke-InstallerFixture $next 'uninstall' -Remove
     if ((Get-MsiValue $installer ProductState @($next.Code)) -ne -1 -or
         (Test-Path -LiteralPath $shortcut) -or (Test-Path -LiteralPath $key) -or (Test-Path -LiteralPath $program)) {

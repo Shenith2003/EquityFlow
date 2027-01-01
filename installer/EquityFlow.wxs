@@ -2,6 +2,20 @@
   <Package Name="EquityFlow" Manufacturer="EquityFlow" Version="$(var.EquityFlowVersion)" Language="1033"
            UpgradeCode="17ED5814-AB00-463D-B72F-A383D17CB907" Scope="perUser" InstallerVersion="500">
     <MajorUpgrade DowngradeErrorMessage="A newer EquityFlow version is installed."/>
+    <UIRef Id="EquityFlowWizard"/>
+    <!-- Find the previous user's directory before costing, including when the UI is skipped. -->
+    <Property Id="INSTALLDIR" Secure="yes"/>
+    <Property Id="EF_PREVIOUS_DIR" Secure="yes">
+      <RegistrySearch Id="PreviousProgramDirectory" Root="HKCU" Key="Software\EquityFlow\Installation" Name="Directory" Type="directory" Bitness="always64"/>
+    </Property>
+    <SetProperty Id="INSTALLDIR" Value="[EF_PREVIOUS_DIR]" Sequence="first" After="AppSearch"
+                 Condition="NOT INSTALLDIR AND (WIX_UPGRADE_DETECTED OR Installed) AND EF_PREVIOUS_DIR AND (EF_PREVIOUS_DIR &gt;&lt; &quot;:\&quot;) AND NOT (EF_PREVIOUS_DIR &lt;&lt; &quot;\\&quot;)"/>
+    <SetProperty Id="EF_DATAROOT" Value="[LocalAppDataFolder]EquityFlow\" After="CostFinalize"/>
+    <CustomAction Id="BlockDataDirectory" Error="Choose a dedicated local application folder outside the EquityFlow data directory."/>
+    <InstallExecuteSequence>
+      <Custom Action="BlockDataDirectory" Before="InstallValidate"
+              Condition="NOT Installed AND (INSTALLDIR ~&lt;&lt; EF_DATAROOT OR INSTALLDIR &lt;&lt; &quot;\\&quot; OR NOT (INSTALLDIR &gt;&lt; &quot;:\&quot;))"/>
+    </InstallExecuteSequence>
     <MediaTemplate EmbedCab="yes" CompressionLevel="medium"/>
     <Icon Id="AppIcon" SourceFile="src\Desktop\Assets\EquityFlow.ico"/>
     <Property Id="ARPPRODUCTICON" Value="AppIcon"/>
