@@ -16,7 +16,7 @@ public partial class Shell
     void AssistantSettings()
     {
         var old = Provider();
-        var form = new Form(this,L("Optional AI provider","AI සැපයුම්කරු"),560,625);
+        var form = new Form(this,L("Optional AI provider","AI සැපයුම්කරු"),600,710);
         form.Note(L("Use a provider or local model accepting Chat Completions requests. Enter the exact URL from your provider. EquityFlow asks before every request.",
             "Chat Completions භාවිත කරන සේවාවක් හෝ දේශීය ආකෘතියක් තෝරන්න. එක් එක් ඉල්ලීමට පෙර ඔබගේ අවසරය විමසයි."));
         var url = form.Text(L("Full HTTPS URL or local loopback URL", "සම්පූර්ණ URL ලිපිනය"),old?.Address);
@@ -30,6 +30,61 @@ public partial class Shell
         if (old?.Key.Length > 0) form.Add(keep);
         form.Note(L("The configuration and API key are protected by this Windows profile. They stay out of database backups. Local summaries work without any provider.",
             "සැකසුම් සහ API යතුර Windows ගිණුමෙන් සුරකින අතර උපස්ථවලට ඇතුළත් නොවේ. දේශීය සාරාංශ සඳහා සේවාවක් අවශ්‍ය නැත."));
+        ProviderSettings Candidate()
+        {
+            string endpoint = AssistantClient.Address(url.Text.Trim()).AbsoluteUri;
+            var name = model.Text.Trim();
+            if (name.Length == 0) throw new ArgumentException(L("Enter the model name.", "ආකෘතියේ නම ඇතුළත් කරන්න."));
+            string secret = key.Password.Trim();
+            if (keep.IsChecked == true && secret == "" && old != null)
+            {
+                if (old.Address != endpoint) throw new ArgumentException(L("Enter a new key or clear the option to keep the old key.","නව යතුරක් ඇතුළත් කරන්න හෝ පෙර යතුර තබා ගැනීම අක්‍රීය කරන්න."));
+                secret = old.Key;
+            }
+            return new ProviderSettings(endpoint,name,secret);
+        }
+        form.Add(Bar(Btn(L("Find local Ollama models","දේශීය Ollama ආකෘති සොයන්න"),()=>
+        {
+            if(!Yes(L("Query only Ollama on 127.0.0.1:11434 for installed model names? No API key or portfolio data is sent. The app will not download or launch a model.",
+                "ස්ථාපිත ආකෘති නම් සඳහා 127.0.0.1:11434 හි Ollama වෙතින් විමසන්නද? යතුරක් හෝ කළඹ දත්ත නොයවයි. ආකෘති බාගත කිරීමක් හෝ ආරම්භ කිරීමක් සිදු නොවේ.")))return;
+            var wait = new Form(form,L("Checking local models","දේශීය ආකෘති පරීක්ෂාව"),440,220);
+            wait.Add(new ProgressBar{IsIndeterminate=true,Height=4});
+            string[]? found=null;
+            using var stop=new CancellationTokenSource();
+            wait.Closed+=(_,_)=>stop.Cancel();
+            wait.Loaded+=async (_,_)=>{
+                try
+                {
+                    var available=await AssistantClient.LocalModelsAsync(new Uri(AssistantClient.OllamaEndpoint),stop.Token);
+                    if(wait.IsVisible&&!SessionLocked)found=available;
+                }
+                catch(Exception)
+                {
+                    if(wait.IsVisible&&!SessionLocked)Error(L("Ollama is unavailable. Start the local server and try again.",
+                        "Ollama සේවාව නොමැත. දේශීය සේවාව ආරම්භ කර නැවත උත්සාහ කරන්න."));
+                }
+                finally{if(wait.IsVisible)wait.Close();}
+            };
+            wait.Run();
+            if(found==null)return;
+            if(found.Length==0){Info(L("No local models are installed. Local portfolio summaries remain available without a model.",
+                "දේශීය ආකෘති ස්ථාපනය කර නැත. ආකෘතියක් නොමැතිවද කළඹ සාරාංශ ලබා ගත හැක."));return;}
+            var choose=new Form(form,L("Select a local model","දේශීය ආකෘතියක් තෝරන්න"),480,344);
+            choose.Note(L("Check that this model runs entirely on your computer. Selecting it clears the API key in this form. Save to keep your choice.",
+                "ආකෘතිය ඔබේ පරිගණකයේ පමණක් ක්‍රියා කරන බව තහවුරු කරන්න. තේරීමෙන් මෙම පෝරමයේ API යතුර ඉවත් වේ. තේරීම සුරකින්න."));
+            var choice=choose.Choice(L("Model","ආකෘතිය"),found);
+            if(!choose.Run(()=>true,L("Use model","ආකෘතිය භාවිත කරන්න")))return;
+            url.Text=AssistantClient.OllamaEndpoint;model.Text=(string)choice.SelectedItem;
+            key.Clear();keep.IsChecked=false;
+        }),Btn(L("Test connection","සම්බන්ධතාවය පරීක්ෂා කරන්න"),()=>
+        {
+            string? reply=ReviewedRequest(Candidate(),AssistantClient.CheckInstructions,AssistantClient.CheckMessage,form,true);
+            if(reply!=null)Info(reply.Equals("READY",StringComparison.OrdinalIgnoreCase)
+                ? L("The provider returned READY. Save to keep this configuration.","සේවාව READY ලෙස පිළිතුරු දුන්නේය. සැකසුම් සුරකින්න.")
+                : L("The server returned text but did not follow the test prompt. Verify the selected model.","සේවාවෙන් පිළිතුරක් ලැබුණද පරීක්ෂණ උපදෙස අනුගමනය කර නොමැත. ආකෘතිය පරීක්ෂා කරන්න."));
+        })));
+        form.Note(L("The test uses a fixed sample message. It requires review and may incur a provider charge.",
+            "පරීක්ෂණය සඳහා භාවිත වන්නේ ආදර්ශ පණිවිඩයකි. ඔබගේ අවසරය අවශ්‍ය වන අතර ගාස්තු අය විය හැක."));
         if (old != null) form.Footer.Children.Add(Btn(L("Disconnect","විසන්ධි කරන්න"),() =>
         {
             if (!Yes(L("Remove the provider and stored key?", "සේවාව හා සුරැකි යතුර ඉවත් කරන්නේද?"))) return;
@@ -38,16 +93,7 @@ public partial class Shell
         }));
         if (form.Run(() =>
         {
-            string endpoint = AssistantClient.Address(url.Text.Trim()).AbsoluteUri;
-            var name = model.Text.Trim();
-            if (name.Length == 0) throw new ArgumentException(L("Enter the model name.", "ආකෘතියේ නම ඇතුළත් කරන්න."));
-            string secret = key.Password.Trim();
-            if (keep.IsChecked == true && secret == "" && old != null)
-            {
-                if (old.Address != endpoint) throw new ArgumentException("Enter a new key or clear the option to keep the old key.");
-                secret = old.Key;
-            }
-            vm.Store.SetSecret(AssistantSecret, JsonSerializer.Serialize(new ProviderSettings(endpoint,name,secret)));
+            vm.Store.SetSecret(AssistantSecret, JsonSerializer.Serialize(Candidate()));
             return true;
         },L("Save","සුරකින්න"))) Render();
     }
@@ -172,15 +218,16 @@ public partial class Shell
         return result;
     }
 
-    string? ReviewedRequest(ProviderSettings config, string instructions, string payload)
+    string? ReviewedRequest(ProviderSettings config, string instructions, string payload, Window? owner=null,bool probe=false)
     {
         var address = AssistantClient.Address(config.Address);
-        var review = new Form(this,L("Review this request","ඉල්ලීම පරීක්ෂා කරන්න"),800,690);
+        var review = new Form(owner??this,L("Review this request","ඉල්ලීම පරීක්ෂා කරන්න"),800,690);
         review.Note($"{address.AbsoluteUri}\n{config.Model}    ·    {(config.Key.Length > 0 ? "Bearer key attached" : "No key")}");
         review.Note(L("The provider will receive the instructions and text below. Check its privacy practices. Remove any information you wish to keep private.",
             "පහත උපදෙස් සහ පෙළ සැපයුම්කරුට යවනු ඇත. පුද්ගලික තොරතුරු ඉවත් කරන්න."));
         review.Text(L("Instructions","උපදෙස්"),instructions,true).IsReadOnly=true;
         var message = review.Text(L("Text to send","යැවිය යුතු පෙළ"),payload,true);
+        message.IsReadOnly=probe;
         var consent = new CheckBox { Content=L("I approve sending this request to this provider once.",
             "මෙම ඉල්ලීම එක් වරක් යැවීමට මම එකඟ වෙමි."), Foreground=B("Ink") };
         message.TextChanged += (_,_) => consent.IsChecked=false;
@@ -192,7 +239,7 @@ public partial class Shell
                 throw new ArgumentException($"Select 1 to {AssistantClient.MaxInput:N0} characters.");
             return true;
         },L("Send once","යවන්න"))) return null;
-        var wait = new Form(this,L("Waiting for provider","පිළිතුර ලැබෙන තුරු"),430,215);
+        var wait = new Form(owner??this,L("Waiting for provider","පිළිතුර ලැබෙන තුරු"),430,215);
         wait.Add(new ProgressBar { IsIndeterminate=true,Height=4 });
         string? result = null;
         using var stop = new CancellationTokenSource();

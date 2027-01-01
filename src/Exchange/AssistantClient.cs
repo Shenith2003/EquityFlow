@@ -10,6 +10,33 @@ public static class AssistantClient
 {
     public const string RecordColumns = "Date,Side,Code,Quantity,Price,Fee,Other fees,Net,Reference,Contract,Ordered,Settlement,Amount,Tax,Destination";
     public const int MaxInput = 80_000;
+    public const string OllamaEndpoint = "http://127.0.0.1:11434/v1/chat/completions";
+    public const string CheckInstructions = "This is a synthetic connectivity test. Respond only with the word READY.";
+    public const string CheckMessage = "EquityFlow connection test";
+
+    // This probe has no key or portfolio parameters. Only a local instance may be queried.
+    public static async Task<string[]> LocalModelsAsync(Uri address,CancellationToken token)
+    {
+        address=Address(address.AbsoluteUri);
+        if(!address.IsLoopback)throw new ArgumentException("Local model discovery requires a loopback URL.");
+        using var client=new HttpClient(new HttpClientHandler{AllowAutoRedirect=false,UseCookies=false,UseProxy=false})
+            {Timeout=TimeSpan.FromSeconds(5),MaxResponseContentBufferSize=1024*1024};
+        using var response=await client.GetAsync(new Uri(address,"/api/tags"),token).ConfigureAwait(false);
+        if(!response.IsSuccessStatusCode)throw new InvalidOperationException("The local server did not return a model list.");
+        using var body=JsonDocument.Parse(await response.Content.ReadAsByteArrayAsync(token).ConfigureAwait(false));
+        if(body.RootElement.ValueKind!=JsonValueKind.Object||!body.RootElement.TryGetProperty("models",out var models)||
+           models.ValueKind!=JsonValueKind.Array)throw new InvalidDataException("Unknown local model list.");
+        var names=new SortedSet<string>(StringComparer.Ordinal);
+        foreach(var model in models.EnumerateArray())
+        {
+            if(model.ValueKind!=JsonValueKind.Object||!model.TryGetProperty("name",out var id)||
+                id.ValueKind!=JsonValueKind.String||id.GetString() is not string name||string.IsNullOrWhiteSpace(name))continue;
+            if(model.TryGetProperty("remote_model",out _)||model.TryGetProperty("remote_host",out _)||
+                name.EndsWith("-cloud",StringComparison.OrdinalIgnoreCase)||name.EndsWith(":cloud",StringComparison.OrdinalIgnoreCase))continue;
+            names.Add(name);
+        }
+        return names.ToArray();
+    }
 
     public static Uri Address(string url)
     {
