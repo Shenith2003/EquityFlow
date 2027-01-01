@@ -1,0 +1,208 @@
+using System.Windows.Data;
+
+namespace EquityFlow;
+
+public partial class Shell
+{
+    FrameworkElement ImportPage()
+    {
+        var load = Card(Col(
+            Row(Glyph("\uE8B5", "Accent", 21), Txt(L("Bring in your records","වාර්තා ආනයනය"), 16, "Ink", true).Gap(10)),
+            Txt(L("Read your Stock Overview workbook, a broker statement, contract note or historical prices. Review every row before posting.",
+                "Excel ගොනුව, තැරැව්කරුගේ වාර්තාව හෝ මිල ගණන් තෝරා ගනුදෙනු තහවුරු කරන්න."), 13, "Soft").Gap(0, 12, 0, 12),
+            Bar(Btn(L("Choose file…","ගොනුව තෝරන්න…"), ImportFile, true),
+                Btn(L("Paste rows","පේළි අලවන්න"), () =>
+                {
+                    var f = new Form(this, "Paste statement or price data", 720, 425);
+                    f.Note("For trades use Date,Side,Code,Quantity,Price,Fee,Net,Reference\nFor quotes use Date,Code,Close,Source");
+                    var input = f.Text("CSV or tab-separated text", "", true);
+                    input.MinHeight = 160;
+                    if (f.Run(() => f.Required("CSV or tab-separated text").Length > 0, "Continue")) ImportText(input.Text);
+                }), Btn(L("File formats","ගොනු වර්ග"), ImportHelp))));
+        var export = Card(Col(
+            Row(Glyph("\uE74E", "Accent", 21), Txt(L("Export a report","වාර්තා අපනයනය"), 16, "Ink", true).Gap(10)),
+            Txt(L("Create a filtered Excel, CSV or PDF statement. Export a separate MoneyFlow JSON file for future integration.",
+                "Excel, CSV හෝ PDF වාර්තාවක් සකසන්න. MoneyFlow සඳහා JSON ගොනුවක් සුරකින්න."), 13, "Soft").Gap(0, 12, 0, 12),
+            Bar(Btn(L("View reports","වාර්තා බලන්න"), () => Go(16), true),
+                Btn("MoneyFlow JSON", () =>
+                {
+                    var path = OutFile($"MoneyFlow-{vm.AsOf:yyyyMMdd}.json", "JSON file|*.json");
+                    if (path == null) return;
+                    vm.MoneyFlow(path);
+                    Info("Saved a local export. No records were sent to MoneyFlow.");
+                }))));
+        var history = vm.Items("Import").OrderByDescending(i => i.Date).Select(i =>
+            new { i.Date, Source = i.Name, Portfolio = vm.Port(i.PortfolioId), Account = vm.Broker(i.AccountId),
+                Records = i.Value, _ = i });
+        return Col(Split(load, export).Gap(bottom: 14),
+            GridList(L("Migration history","ආනයන ඉතිහාසය"), history,
+                r => ImportLog(r.Source, r._.Notes), empty: L("Confirmed batches and their reconciliation results will appear here.",
+                    "තහවුරු කළ වාර්තා මෙහි දැක්වේ.")));
+    }
+
+    void ImportHelp()
+    {
+        var f = new Form(this, "Supported files", 655, 590);
+        f.Add(H("Excel migration"));
+        f.Note("Select the original .xlsx file. The wizard reads DEPOSIT, DIVIDENDS and year-based RECORDS sheets. SHARES and PROFIT CALCULATOR supply checks and preferences. Save a recalculated copy in Excel first if cached values are missing.");
+        f.Add(H("Statements and prices"));
+        f.Note("Use a header row and yyyy-MM-dd dates. Fees are required even when zero. The importer accepts UTF-8 CSV, tab-separated files and .xlsx sheets.");
+        f.Add(Txt("Date,Side,Code,Quantity,Price,Fee,OtherFee,Net,Reference,Contract\nDate,Code,Open,High,Low,Close,Volume,MarketCap,Source\nDate,Code,Dividend,Tax,Destination", 13, "Accent").Gap(bottom: 14));
+        f.Add(H("PDF and images"));
+        f.Note("Use labelled contract fields or one trade per line in the order Date Side Code Quantity Price Fee Net Reference. Check the original against every extracted field. Unknown layouts may require a CSV conversion.");
+        f.Note("For image OCR, choose a trusted Tesseract installation in Settings. Scanned PDFs also require pdftoppm.exe beside it. No upload is needed.");
+        f.Run();
+    }
+
+    void ImportLog(string name, string report)
+    {
+        var f = new Form(this, L("Migration report","ආනයන වාර්තාව"), 810, 655);
+        f.Note(name);
+        f.Add(Txt(report));
+        f.Footer.Children.Add(Btn("Save report…", () =>
+        {
+            var path = OutFile("EquityFlow-migration.txt", "Text file|*.txt");
+            if (path != null) File.WriteAllText(path, "EquityFlow    /    " + name + Environment.NewLine + report);
+        }));
+        f.Run();
+    }
+
+    void ImportFile()
+    {
+        var path = OpenFile("Portfolio files|*.xlsx;*.csv;*.tsv;*.txt;*.pdf;*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff|Excel workbook|*.xlsx|Statements|*.csv;*.tsv;*.txt;*.pdf|Images|*.jpg;*.jpeg;*.png;*.bmp;*.tif;*.tiff");
+        if (path != null) ReviewSource(path, null);
+    }
+
+    public void ImportText(string text) => ReviewSource(null, text);
+
+    void ReviewSource(string? path, string? text)
+    {
+        if (vm.Paper || vm.P == null || vm.A == null)
+            throw new InvalidOperationException(L("Choose one real portfolio and one broker account in the header before importing.",
+                "ආනයනයට පෙර එක් සැබෑ කළඹක් සහ තැරැව් ගිණුමක් තෝරන්න."));
+        string p = vm.P, a = vm.A;
+        string file = path == null ? "Reviewed text" : Path.GetFileName(path);
+        string account = $"{vm.Port(p)}    /    {vm.Broker(a)}    /    {vm.Currency}";
+        var setup = new Form(this, L("1    Import destination","1    ආනයනය කරන ගිණුම"), 590, 405);
+        setup.Add(H(file));
+        setup.Note(account);
+        setup.Choice("When dividend destination is absent", ["Bank", "Broker"], "Bank");
+        setup.Note("Bank receipts count as dividend income outside broker cash. The original file is read only. Use a separate account for data that belongs to another broker.");
+        if (!setup.Run(() => true, L("Read and validate","කියවා පරීක්ෂා කරන්න"))) return;
+        bool bank = setup.S("When dividend destination is absent") == "Bank";
+        var original = book;
+        string? ocr = vm.Store.GetSecret("OCR");
+        var loading = new Form(this, L("Checking records…","වාර්තා පරීක්ෂා කරමින්…"), 475, 215);
+        loading.Note(file);
+        loading.Add(new ProgressBar { IsIndeterminate = true, Height = 4 });
+        ImportPlan? plan = null;
+        loading.Loaded += async (_, _) =>
+        {
+            try
+            {
+                var result = await Task.Run(() => path != null
+                    ? Importer.Preview(path, original, p, a, bank, ocr)
+                    : Importer.FromText(text ?? "", original, p, a, bank));
+                if (loading.IsVisible) plan = result;
+            }
+            catch (Exception e) { if (loading.IsVisible) Error(e.Message); }
+            finally { if (loading.IsVisible) loading.Close(); }
+        };
+        loading.Run();
+        if (plan == null) return;
+
+        var review = new Form(this, L("2    Review records","2    වාර්තා සමාලෝචනය"), 1180, 760);
+        review.Note(account + "    /    " + file);
+        review.Add(Txt(string.Join("   •   ", plan.Sheets), 12, "Accent", true).Gap(bottom: 10));
+        foreach (var warning in plan.Warnings) review.Add(Txt(warning, 13, "Warning").Gap(bottom: 8));
+        var summary = Txt(plan.Report(), 13, "Ink", true);
+        var grid = Table(plan.Rows, 347);
+        grid.Columns.Clear();
+        grid.Columns.Add(new DataGridTemplateColumn
+        {
+            Header = "Import",
+            Width = 68,
+            CellTemplate = ImportToggle(() => summary.Text = plan.Report())
+        });
+        foreach (string field in new[] { "Type", "Date", "Code", "Quantity", "Price", "Fee", "Amount", "Status", "Reference", "Source" })
+        {
+            var binding = new Binding(field) { TargetNullValue = "—" };
+            if (field == "Date") binding.StringFormat = "{0:yyyy-MM-dd}";
+            if (field is "Price" or "Fee" or "Amount" or "Quantity") binding.StringFormat = "{0:#,##0.00##########}";
+            grid.Columns.Add(new DataGridTextColumn
+            {
+                Header = field == "Amount" ? "Net / amount" : field, Binding = binding, MinWidth = 74, MaxWidth = 440,
+                Width = DataGridLength.Auto, SortMemberPath = field
+            });
+        }
+        grid.FrozenColumnCount = 2;
+        void SelectAll(bool selected)
+        {
+            foreach (var row in plan.Rows) row.Include = selected;
+            grid.Items.Refresh();
+            summary.Text = plan.Report();
+        }
+        review.Add(Pair(summary, Bar(Btn("Select valid", () => SelectAll(true)), Btn("Clear", () => SelectAll(false)))));
+        review.Add(grid);
+        var detail = Txt("Select a row to see its source and status.", 13, "Soft");
+        grid.SelectionChanged += (_, _) =>
+        {
+            if (grid.SelectedItem is ImportRow r)
+                detail.Text = $"{r.Source}    •    {r.Status}    {r.Reference}" +
+                    (r.Record is Entry e ? $"\n{e.Date:yyyy-MM-dd HH:mm}   {e.Code}   {e.Kind}   Commission {Number(e.Fee)}   Other fees {Number(e.OtherFee)}   Tax {Number(e.Tax)}" : "");
+        };
+        review.Add(detail.Gap(top: 8, bottom: 10));
+        review.Add(new Expander { Header = "Column mappings", Foreground = B("Ink"),
+            Content = Txt(string.Join("\n\n", plan.Mappings), 13, "Soft").Gap(top: 8) });
+        Entry? correction = null;
+        review.Footer.Children.Add(Btn("Review existing entry", () =>
+        {
+            var item = grid.SelectedItem as ImportRow;
+            var row = item?.ExistingEntry ?? item?.Record as Entry;
+            if (row == null || !book.Entries.Any(e => e.Id == row.Id))
+                throw new ArgumentException("Choose an existing ledger row or a matched record. Close this wizard to edit other transactions.");
+            correction = book.Entries.First(e => e.Id == row.Id);
+            review.Close();
+        }));
+        string? report = null;
+        bool confirmed = review.Run(() =>
+        {
+            var changes = plan.Changes();
+            if (changes.Length == 0) throw new ArgumentException("Select at least one valid row.");
+            var projected = vm.Project(changes);
+            var after = Engine.Calculate(projected, DateTime.Today, p, a, vm.Method);
+            var before = Engine.Calculate(original, DateTime.Today, p, a, vm.Method);
+            string checks = plan.Reconcile(after);
+            var post = new Form(review, L("3    Reconcile and confirm","3    සසඳා තහවුරු කරන්න"), 830, 710);
+            post.Note($"{account}    /    {DateTime.Today:yyyy-MM-dd}\n{plan.Report()}");
+            post.Add(Card(Txt(Impact(before, after, "")), 14, "Tint").Gap(bottom: 13));
+            post.Add(Txt(checks, 13, checks.Contains("Difference") ? "Warning" : "Ink"));
+            post.Note("\nOnly checked rows will be committed. Review any differences or cancel to adjust your selection.");
+            if (!post.Run(() => true, L("Confirm import","තහවුරු කරන්න"))) return false;
+            var batch = changes.OfType<Item>().Single(i => i.Type == "Import");
+            report = batch.Notes.Replace(" selected (", " imported (") + "\n\n" + checks;
+            changes[Array.IndexOf(changes, batch)] = batch with { Notes = report };
+            vm.Save(changes);
+            return true;
+        }, L("Check balances","ශේෂ පරීක්ෂා කරන්න"));
+        if (correction != null) Edit(correction);
+        else if (confirmed)
+        {
+            Render();
+            ImportLog(file, report!);
+        }
+    }
+
+    static DataTemplate ImportToggle(Action changed)
+    {
+        var box = new FrameworkElementFactory(typeof(CheckBox));
+        box.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+        box.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        box.SetBinding(UIElement.IsEnabledProperty, new Binding("CanImport"));
+        box.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,
+            new Binding("Include") { Mode = BindingMode.TwoWay, UpdateSourceTrigger = UpdateSourceTrigger.PropertyChanged });
+        box.AddHandler(System.Windows.Controls.Primitives.ButtonBase.ClickEvent, new RoutedEventHandler((_, _) => changed()));
+        return new DataTemplate { VisualTree = box };
+    }
+}
+

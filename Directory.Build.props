@@ -1,0 +1,10 @@
+<Project>
+  <PropertyGroup>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <LangVersion>14</LangVersion>
+    <Version>1.0.0</Version>
+    <Authors>EquityFlow</Authors>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+</Project>
