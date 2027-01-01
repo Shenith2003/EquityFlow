@@ -37,6 +37,12 @@ public partial class Shell : Window
         WindowStartupLocation=WindowStartupLocation.CenterScreen;
         compact=vm.Get("Compact")=="yes";
         PreviewKeyDown+=(_,e)=>{
+            if(Keyboard.Modifiers==ModifierKeys.None && (e.Key==Key.F11 || e.Key==Key.Escape && fullScreen))
+            {
+                e.Handled=true;
+                if(!e.IsRepeat)Guard(ToggleFullScreen);
+                return;
+            }
             if(Keyboard.Modifiers!=ModifierKeys.Control)return;
             e.Handled=true;
             Guard(()=>{switch(e.Key){
@@ -136,8 +142,9 @@ public partial class Shell : Window
             name=>{vm.A=book.Accounts.Find(x=>x.Name==name)?.Id;vm.Refresh();Render();},localize:false);
         var search=Btn("",Search,false,"Ctrl+K").Gap(right:14);search.Content=Row(Glyph("\uE721"),Txt(L("Search","සොයන්න")+"      Ctrl K",12,"Soft").Gap(8));
         var bell=Btn("",()=>Go(15),false,PageName(15)).Gap();bell.Content=Glyph("\uEA8F",vm.Items("Notification").Any(x=>!x.Disabled)?"Accent":"Soft");
+        var expand=FullScreenButton();
         var l=Row(Glyph("\uE8B7","Accent",19).Gap(right:11),select,account.Gap(10));
-        return new Border{Background=B("Card"),Padding=new(25,13,24,13),BorderBrush=B("Edge"),BorderThickness=new(0,0,0,1),Child=Pair(l,Row(search,bell))};
+        return new Border{Background=B("Card"),Padding=new(25,13,24,13),BorderBrush=B("Edge"),BorderThickness=new(0,0,0,1),Child=Pair(l,Row(search,expand,bell))};
     }
     void Dates()
     {

@@ -13,6 +13,8 @@ public partial class Shell
             string log=Path.Combine(root,"results.txt");
             File.WriteAllText(log,"EquityFlow Windows UI • test data only\n");
             Width=1366;Height=720;
+            await VerifyFullScreen();
+            File.AppendAllText(log,"F11 full screen, repeat toggle, Escape and maximized restore verified\n");
             vm.ChangeRange("All");
             foreach(var mode in new[]{"Light","Dark","සිංහල"})
             {
@@ -75,6 +77,32 @@ public partial class Shell
             File.AppendAllText(log,"Simulation and consolidation verified\nPASS\n");
             Application.Current.Shutdown(0);
         }catch(Exception e){File.WriteAllText("smoke-error.log",e.ToString());Application.Current.Shutdown(2);}
+    }
+    async Task VerifyFullScreen()
+    {
+        void Press(Key key)
+        {
+            var input=new KeyEventArgs(Keyboard.PrimaryDevice,PresentationSource.FromVisual(this),0,key)
+                {RoutedEvent=Keyboard.PreviewKeyDownEvent};
+            RaiseEvent(input);
+            if(!input.Handled)throw new InvalidOperationException("Full screen shortcut not handled.");
+        }
+        Task WaitForLayout()=>Dispatcher.InvokeAsync(UpdateLayout,DispatcherPriority.ApplicationIdle).Task;
+        await WaitForLayout();
+        var bounds=new Rect(Left,Top,ActualWidth,ActualHeight);
+        Press(Key.F11);await WaitForLayout();
+        var display=System.Windows.Forms.Screen.FromHandle(new System.Windows.Interop.WindowInteropHelper(this).Handle).Bounds;
+        var scale=VisualTreeHelper.GetDpi(this);
+        if(!fullScreen || WindowStyle!=WindowStyle.None || Math.Abs(ActualWidth*scale.DpiScaleX-display.Width)>2 ||
+            Math.Abs(ActualHeight*scale.DpiScaleY-display.Height)>2)throw new InvalidOperationException($"Full screen bounds {ActualWidth} x {ActualHeight}, expected {display}.");
+        Press(Key.F11);await WaitForLayout();
+        if(fullScreen || WindowStyle==WindowStyle.None || Math.Abs(ActualWidth-bounds.Width)>2 || Math.Abs(ActualHeight-bounds.Height)>2)
+            throw new InvalidOperationException("F11 did not restore the previous window.");
+        WindowState=WindowState.Maximized;await WaitForLayout();
+        Press(Key.F11);await WaitForLayout();
+        Press(Key.Escape);await WaitForLayout();
+        if(fullScreen || WindowState!=WindowState.Maximized)throw new InvalidOperationException("Escape did not restore maximize.");
+        WindowState=WindowState.Normal;await WaitForLayout();
     }
     void VerifyMapping(string root)
     {
