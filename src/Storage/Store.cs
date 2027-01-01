@@ -150,10 +150,7 @@ public sealed partial class Store : IDisposable
         Engine.Validate(book, selected);
     }
 
-    public void Save(params Entity[] records) => Change(records, false);
-    public void Delete(Entity record) => Change([record], true);
-
-    private void Change(Entity[] records, bool delete)
+    public void Save(params Entity[] records)
     {
         lock (gate)
         {
@@ -167,7 +164,7 @@ public sealed partial class Store : IDisposable
                 ArgumentException.ThrowIfNullOrWhiteSpace(entity.Id);
                 if (!changed.Add((entity.GetType(), entity.Id)))
                     throw new InvalidOperationException("Duplicate record ID in a single operation.");
-                SaveRow(entity, delete, tx, batch);
+                SaveRow(entity, false, tx, batch);
             }
             if (records.Any(x => x is Entry or Account or Portfolio or Schedule or Price))
                 Validate(ReadBook(db, tx));
@@ -183,6 +180,10 @@ public sealed partial class Store : IDisposable
         if (delete)
         {
             if (prior is null) throw new InvalidOperationException("This record has already been removed.");
+            // Callers may still have the original entry, before SQLite assigned its sequence.
+            if (entity is Entry { Sequence: 0 } input && prior is Entry stored)
+                entity = input with { Sequence = stored.Sequence };
+            if (prior != entity) throw new InvalidOperationException("This record has changed. Reopen it before deleting.");
             using var remove = Cmd(db, tx, $"DELETE FROM {map.Name} WHERE Id=@v0", entity.Id);
             remove.ExecuteNonQuery();
         }

@@ -171,6 +171,7 @@ public partial class Shell
         var f=new Form(this,"Company directory",475,665);
         f.Text("Security code",c?.Code).IsReadOnly=c!=null;f.Text("Company name",c?.Name);
         f.Text("Sector",c?.Sector);f.Text("Share class",c?.Class);f.Text("Exchange",c?.Exchange??"CSE");f.Text("Tags",c?.Tags);f.Text("Notes",c?.Notes,true);
+        if(c!=null)Remove(f,c);
         if(f.Run(()=>{
             var s=new Security(f.Required("Security code").ToUpperInvariant(),f.Required("Company name"),f.S("Sector"),f.S("Share class"),f.Required("Exchange"),f.S("Notes"),f.S("Tags"));
             if(c!=null)s=s with{Id=c.Id};vm.Save(s);return true;

@@ -5,6 +5,7 @@ public partial class Shell
     {
         var f=new Form(this,p!=null?"Edit portfolio":simulation?"Create virtual portfolio":"Create portfolio",450,344);
         f.Text("Name",p?.Name);f.Text("Strategy",p?.Strategy);
+        if(p!=null)Remove(f,p);
         if(f.Run(()=>{
             string name=f.Required("Name");
             if(book.Portfolios.Any(q=>q.Id!=p?.Id&&q.Name.Equals(name,StringComparison.OrdinalIgnoreCase))||name==vm.Port(null))throw new ArgumentException("Choose a unique portfolio name.");
@@ -18,6 +19,7 @@ public partial class Shell
         f.Note("Add the opening balance separately in Cash & funds, assigned to a portfolio.");
         f.Text("Nickname",a?.Name);f.Text("Broker",a?.Broker);f.Text("Account reference",a?.Reference);
         f.Choice("Status",["Active","Inactive"],a?.Active==false?"Inactive":"Active");
+        if(a!=null)Remove(f,a);
         if(f.Run(()=>{
             string name=f.Required("Nickname");
             if(book.Accounts.Any(q=>q.Id!=a?.Id&&q.Name.Equals(name,StringComparison.OrdinalIgnoreCase))||name==vm.Broker(null))throw new ArgumentException("Choose a unique nickname.");
@@ -52,19 +54,22 @@ public partial class Shell
         return Col(Bar(choice.Gap(right:8,bottom:6),Btn("＋  Record movement",()=>Edit(New(Enum.Parse<Kind>((string)choice.SelectedItem))),true),Btn("Reconcile statement",ReconcileCash),Btn("Import",()=>Go(17))).Gap(bottom:10),
             Metrics(("Settled",M(snap.Settled),"Cleared balance","\uE8FB"),("Unsettled",M(snap.Unsettled),"Includes payables","\uE823"),("Reserved",M(snap.Reserved),"Open orders","\uE72E"),("Buying power",M(snap.BuyingPower),"Available","\uE8C7")),
             GridList(Label("Cash ledger")+"    •    "+vm.Currency,snap.Ledger.AsEnumerable().Reverse().Select(x=>new{_=x.Entry,x.Entry.Date,x.Entry.Kind,Account=vm.Broker(x.AccountId),x.Entry.Code,x.Amount,x.Balance,x.Settled,x.Entry.Settlement,x.Fees,x.Entry.Reference}),x=>Edit(x._),370).Gap(bottom:15),
-            GridList("Reconciliation history",vm.Items("Reconcile").Select(x=>new{x.Date,Account=vm.Broker(x.AccountId),Reported=x.Value,Calculated=x.Target,Difference=x.Value-x.Target,x.Notes,x.Attachment})).Gap(bottom:14),
+            GridList("Reconciliation history",vm.Items("Reconcile").Select(x=>new{_=x,x.Date,Account=vm.Broker(x.AccountId),Reported=x.Value,Calculated=x.Target,Difference=x.Value-x.Target,x.Notes,x.Attachment}),x=>ReconcileCash(x._)).Gap(bottom:14),
             Activity(vm.Entries.Where(x=>x.Kind<=Kind.Correction&&x.State is State.Draft or State.Cancelled),"Unposted movements"));
     }
-    void ReconcileCash()
+    void ReconcileCash()=>ReconcileCash(null);
+    void ReconcileCash(Item? current)
     {
         var f=new Form(this,"Compare broker balance",470,640);
         f.Note("Use the balance for this portfolio and account, including unsettled proceeds. A comparison makes no ledger changes.");
-        ScopeFields(f,vm.P??"",vm.A??"");f.Text("Closing date",vm.AsOf);f.Text("Reported balance");f.Text("Notes");f.File("");
+        ScopeFields(f,current?.PortfolioId??vm.P??"",current?.AccountId??vm.A??"");
+        f.Text("Closing date",current?.Date??vm.AsOf);f.Text("Reported balance",current?.Value);f.Text("Notes",current?.Notes);f.File(current?.Attachment??"");
+        if(current!=null)Remove(f,current);
         if(f.Run(()=>{
             var s=vm.Scope(f.Date("Closing date"),Pid(f),Aid(f));
             decimal n=f.N("Reported balance");
             if(!Yes($"{L("Ledger","ලෙජරය")}     {Number(s.Cash)}\n{Label("Reported")}     {Number(n)}\n{Label("Difference")}     {Number(n-s.Cash)}\n\n{L("Save this comparison?","සැසඳීම සුරකින්නද?")}"))return false;
-            vm.Save(new Item("Reconcile","Broker balance",Pid(f),Aid(f),Date:f.Date("Closing date"),Value:n,Target:s.Cash,Notes:f.S("Notes"),Attachment:f.S("Attachment")));return true;
+            vm.Save((current??new Item("Reconcile","Broker balance")) with{PortfolioId=Pid(f),AccountId=Aid(f),Date=f.Date("Closing date"),Value=n,Target=s.Cash,Notes=f.S("Notes"),Attachment=f.S("Attachment")});return true;
         },"Compare"))Render();
     }
     FrameworkElement PortfolioPage()

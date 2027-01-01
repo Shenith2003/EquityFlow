@@ -46,7 +46,7 @@ public partial class Shell : Window
             if(Keyboard.Modifiers!=ModifierKeys.Control)return;
             e.Handled=true;
             Guard(()=>{switch(e.Key){
-              case Key.K: Search();break;case Key.N: Trade();break;case Key.I:Go(17);break;
+              case Key.K: Search();break;case Key.N: Trade();break;case Key.I:Go(17);break;case Key.M:ManageRecords();break;
               case Key.L:LockNow();break;case Key.D:Go(0);break;default:e.Handled=false;break;
             }});
         };

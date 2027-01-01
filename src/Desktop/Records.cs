@@ -25,7 +25,7 @@ public partial class Shell
     void Remove(Form f,Entity entity)
     {
         f.Footer.Children.Add(Btn(L("Delete","මකන්න"),()=>{
-            if(Yes("Delete this record and recalculate all later balances? The audit history is retained.")){vm.Store.Delete(entity);f.Close();Reload();}
+            if(ConfirmRemoval(f,entity)){f.Close();Reload();}
         }));
     }
     void Edit(Entry e)

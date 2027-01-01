@@ -23,6 +23,9 @@ public partial class Shell
             vm.Set("Portfolio",vm.P??"");vm.Set("Account",vm.A??"");Info(vm.Port(vm.P)+"   •   "+vm.Broker(vm.A));
         }),Btn("Dashboard widgets",Widgets)));
         return Col(Split(Card(look),Card(behavior)).Gap(bottom:15),
+            Card(Col(H(L("Your records","ඔබේ වාර්තා")),
+                Bar(Btn(L("Manage records","වාර්තා කළමනාකරණය"),ManageRecords,true,"Ctrl+M"),
+                    Btn(L("Clear all portfolio data…","සියලු ආයෝජන දත්ත ඉවත් කරන්න…"),ClearAllData)))).Gap(bottom:15),
             Card(Col(H("Privacy & services"),Bar(Btn("App lock",PrivacySettings),Btn("Lock now",LockNow),Btn("Backup & database",()=>Go(18)),Btn("Price feed",FeedSettings),Btn("AI provider",AssistantSettings),
             Btn("OCR engine",()=>{
                 string? file=OpenFile("Tesseract|tesseract.exe");
@@ -30,7 +33,7 @@ public partial class Shell
             }),Btn("Disable OCR",()=>{vm.Store.SetSecret("OCR","");Info("Local OCR disabled.");})),
             Txt(Label("Data")+"   •   "+vm.Store.DatabasePath,12,"Soft").Gap(top:10))).Gap(bottom:15),
             Card(Col(H("About EquityFlow"),Txt($"{L("Version","අනුවාදය")} {typeof(Shell).Assembly.GetName().Version?.ToString(3)}   •   Windows x64   •   {L("Personal equity ledger","පුද්ගලික කොටස් ආයෝජන ලෙජරය")}",14,"Soft"),
-            Txt("Ctrl D   Dashboard      Ctrl K   Search      Ctrl N   New trade      Ctrl I   Import      Ctrl L   Lock",13,"Soft").Gap(0,10,0,10),
+            Txt("Ctrl D   Dashboard      Ctrl K   Search      Ctrl N   New trade      Ctrl I   Import      Ctrl L   Lock      Ctrl M   Records      F11   Full screen",13,"Soft").Gap(0,10,0,10),
             Txt("Microsoft .NET, CommunityToolkit.Mvvm, OxyPlot, Open XML SDK and PDFsharp (MIT). PdfPig (Apache 2.0). Microsoft.Data.Sqlite with SQLite3 Multiple Ciphers. See the bundled notices for third-party licenses.",12,"Soft"))));
     }
     void ChangeMethod()
