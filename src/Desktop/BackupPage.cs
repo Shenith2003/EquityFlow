@@ -25,7 +25,7 @@ public partial class Shell
 
     async void BackupTick()
     {
-        if (SessionLocked || backupRunning || DateTime.UtcNow < nextCheckUtc) return;
+        if (vm.Store.IsCloud || SessionLocked || backupRunning || DateTime.UtcNow < nextCheckUtc) return;
         nextCheckUtc = DateTime.UtcNow.AddMinutes(1);
         try
         {
@@ -55,6 +55,7 @@ public partial class Shell
 
     FrameworkElement BackupPage()
     {
+        if(vm.Store.IsCloud)return CloudBackups();
         var history = vm.Store.Backups();
         var plan = Plan();
         var last = history.FirstOrDefault(h => h.Action == "Backup");

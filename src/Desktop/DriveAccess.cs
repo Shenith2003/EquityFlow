@@ -1,0 +1,157 @@
+using System.Security.Cryptography;
+using Microsoft.Win32;
+
+namespace EquityFlow;
+
+internal static class DriveAccess
+{
+    const string Key=@"HKEY_CURRENT_USER\Software\EquityFlow\Preferences";
+    internal static string Mode
+    {
+        get=>Registry.GetValue(Key,"Storage",null) as string ?? (Store.HasLocalProfile?"Local":"Drive");
+        set=>Registry.SetValue(Key,"Storage",value);
+    }
+    internal static bool Sinhala
+    {
+        get=>(Registry.GetValue(Key,"Welcome","English") as string)=="සිංහල";
+        set=>Registry.SetValue(Key,"Welcome",value?"සිංහල":"English");
+    }
+    static string T(string en,string si)=>UI.Sinhala?si:en;
+
+    // The dialog is modal so a second editor cannot race a pending write. Cancel waits for
+    // the network task to actually stop before returning to the existing record editor.
+    internal static TData Work<TData>(Window? owner,string title,Func<CancellationToken,Task<TData>> task,bool cancellable=true)
+    {
+        using var cancel=new CancellationTokenSource(TimeSpan.FromMinutes(4));
+        var form=new Form(owner,title,510,236);
+        form.Note(T("Google Drive   /   Private application storage","Google Drive   /   පුද්ගලික යෙදුම් ගබඩාව"));
+        form.Add(new ProgressBar{IsIndeterminate=true,Height=5});
+        bool finished=false;Exception? failure=null;TData result=default!;
+        if(cancellable)form.Footer.Children.Add(Btn("Cancel",()=>cancel.Cancel()));
+        form.Closing+=(_,e)=>{if(!finished){e.Cancel=true;if(cancellable)cancel.Cancel();}};
+        form.Loaded+=async (_,_)=>{
+            try{result=await Task.Run(()=>task(cancel.Token));}
+            catch(Exception e){failure=e;}
+            finally{finished=true;form.Close();}
+        };
+        form.ShowDialog();
+        if(failure is CloudException cloud)throw cloud;
+        if(failure!=null)throw new CloudException(Store.SafeCloudMessage(failure));
+        if(!finished)throw new CloudException("Sync was interrupted.");
+        return result;
+    }
+
+    internal static void Configure()
+    {
+        var path=OpenFile("EquityFlow • Google OAuth Desktop|*.json");
+        if(path!=null)GoogleDrive.Configure(path);
+    }
+
+    internal static GoogleDrive Connect(Window? owner,bool switchAccount=false)
+    {
+        if(!GoogleDrive.Configured)Configure();
+        if(!GoogleDrive.Configured)throw new CloudException("Set up a dedicated Google Desktop client first.");
+        return Work(owner,T("Signing in with Google…","Google ගිණුමට පිවිසෙමින්…"),ct=>GoogleDrive.SignInAsync(switchAccount,ct));
+    }
+
+    internal static CloudSession? UnlockDrive(Window? owner,GoogleDrive drive)
+    {
+        var form=new Form(owner,T("Unlock encrypted storage","සංකේතනය කළ ගබඩාව විවෘත කරන්න"),540,515);
+        form.Add(Txt(drive.Email,16,"Accent",true).Gap(bottom:10));
+        form.Note(T("Enter your EquityFlow passphrase. For a new account choose at least 12 characters. Use a password manager and keep a separate recovery copy. This is the only key to your data.",
+            "EquityFlow මුරවැකිය ඇතුළත් කරන්න. නව ගිණුමකට අවම අක්ෂර 12ක් යොදන්න. මුරවැකිය වෙනම සුරකින්න. එය නොමැතිව දත්ත ආපසු ලබාගත නොහැක."));
+        form.Note(T("Never enter your Google password here.","Google ගිණුමේ මුරපදය මෙහි යොදන්න එපා."));
+        var password=form.Secret(T("Cloud passphrase","වලාකුළු ගබඩාවේ මුරවැකිය"));
+        var repeat=form.Secret(T("Repeat passphrase","මුරවැකිය නැවත යොදන්න"));
+        CloudSession? session=null;
+        try{
+            if(!form.Run(()=>{
+                if(password.Password!=repeat.Password)throw new CloudException(T("Passphrases do not match.","මුරවැකි නොගැළපේ."));
+                session=new CloudSession(drive,password.Password);return true;
+            },T("Continue","ඉදිරියට")))return null;
+            return session;
+        }finally{password.Clear();repeat.Clear();}
+    }
+
+    internal static Store? Start(out GoogleDrive? connected)
+    {
+        connected=null;
+        if(Mode=="Local" && Store.HasLocalProfile)return new Store();
+        Theme("System");UI.Sinhala=Sinhala;
+        bool again;
+        do{
+            again=false;
+            Store? selected=null;GoogleDrive? active=null;
+            var f=new Form(null,T("Welcome to EquityFlow","EquityFlow වෙත සාදරයෙන් පිළිගනිමු"),628,636);
+            f.Icon=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/EquityFlow.ico"));
+            f.Add(Card(Col(Row(new Image{Source=f.Icon,Width=40,Height=40},Txt("EquityFlow",22,"Ink",true).Gap(12)),
+                Txt(T("Your portfolio on Google Drive","ඔබේ ආයෝජන කළඹ Google Drive තුළ"),18,"Ink",true).Gap(top:16,bottom:8),
+                Txt(T("Keep your book in your own Google account. Financial records stay in memory while you work. Drive must confirm each save.",
+                    "ඔබේම Google ගිණුමේ දත්ත සුරකින්න. වැඩ කරන විට වාර්තා පවතින්නේ මතකයේයි. සෑම සුරැකීමක්ම Drive මගින් තහවුරු කළ යුතුයි."),13,"Soft")),18,"Tint").Gap(bottom:16));
+            void Open(bool change)
+            {
+                using var handle=new DriveHolder(Connect(f,change));
+                var drive=handle.Drive;
+                var session=UnlockDrive(f,drive);if(session==null)return;
+                byte[]? data=null;
+                try
+                {
+                    try{data=Work(f,T("Checking your encrypted book…","දත්ත පරීක්ෂා කරමින්…"),session.OpenAsync);}
+                    catch(CloudConflictException){data=Resolve(f,session);if(data==null)return;}
+                    if(data==null && !Yes(T("No EquityFlow book was found for ","මෙම ගිණුමේ කළඹක් නැහැ. ")+drive.Email+
+                        T("\nCreate an empty book? To migrate existing records instead, cancel and open the local book first.",
+                        "\nහිස් කළඹක් සාදන්නද? දැනට පවතින දත්ත රැගෙන යාමට අවලංගු කර දේශීය කළඹ විවෘත කරන්න.")))return;
+                    selected=data==null ? Work(f,T("Creating encrypted book…","සංකේතනය කළ කළඹ සාදමින්…"),
+                        _=>Task.FromResult(Store.NewDrive(session)),false) : Store.FromDrive(session,data);
+                    active=handle.Keep();
+                    Mode="Drive";f.DialogResult=true;
+                }
+                finally{if(data!=null)CryptographicOperations.ZeroMemory(data);if(selected==null)session.Dispose();}
+            }
+            var primary=Btn(GoogleDrive.HasSession?T("Continue with Google","Google සමඟ ඉදිරියට"):T("Sign in with Google","Google සමඟ පිවිසෙන්න"),()=>Open(false),true);
+            primary.IsDefault=true;
+            f.Add(Bar(primary,Btn(T("Use another account","වෙනත් ගිණුමක්"),()=>Open(true))).Gap(bottom:9));
+            f.Note(GoogleDrive.Configured?T("EquityFlow desktop client configured.","Google සැකසුම සූදානම්.") :
+                T("First time? Import the OAuth Desktop JSON for your EquityFlow project. See Google setup in the user guide.",
+                "පළමුව EquityFlow සඳහා Google OAuth Desktop JSON ගොනුව තෝරන්න. පරිශීලක මාර්ගෝපදේශයේ උපදෙස් බලන්න."));
+            f.Add(Bar(Btn(T("Configure Google…","Google සකසන්න…"),()=>{Configure();again=true;f.Close();}),
+                Btn(UI.Sinhala?"English":"සිංහල",()=>{UI.Sinhala=Sinhala=!UI.Sinhala;again=true;f.Close();})).Gap(bottom:12));
+            f.Note(T("Offline mode keeps a separate encrypted database on this PC. Existing users can open it and migrate from Settings.",
+                "අන්තර්ජාලය නැතිව භාවිතයට වෙනම සංකේතනය කළ දත්ත ගබඩාවක් මෙම පරිගණකයේ තබයි. සැකසුම් හරහා එය Drive වෙත ගෙන යා හැකියි."));
+            f.Add(Btn(Store.HasLocalProfile?T("Open existing local book","දේශීය කළඹ විවෘත කරන්න"):T("Use local mode on this PC","මෙම පරිගණකයේ දේශීයව භාවිත කරන්න"),()=>{
+                selected=new Store();Mode="Local";f.DialogResult=true;
+            }));
+            f.Run();
+            if(selected!=null){connected=active;return selected;}
+        }while(again);
+        return null;
+    }
+
+    sealed class DriveHolder(GoogleDrive drive):IDisposable
+    {
+        public GoogleDrive Drive=>drive;
+        bool keep;
+        public GoogleDrive Keep(){keep=true;return drive;}
+        public void Dispose(){if(!keep)drive.Dispose();}
+    }
+
+    internal static byte[]? Resolve(Window owner,CloudSession session)
+    {
+        var heads=Work(owner,"Review Drive versions",session.HistoryAsync).Where(h=>h.IsHead).ToArray();
+        if(heads.Length==0)throw new CloudException("No current Drive version is available.");
+        var form=new Form(owner,T("Choose the version to keep","තබාගත යුතු පිටපත තෝරන්න"),745,670);
+        form.Note(T("Review every copy. Selecting a Drive copy discards any unconfirmed edit on this PC. Other cloud copies remain in the limited backup history.",
+            "සෑම පිටපතක්ම පරීක්ෂා කරන්න. Drive පිටපතක් තේරූ විට මෙම පරිගණකයේ තහවුරු නොකළ වෙනස්කම් ඉවත් වේ. අනෙකුත් පිටපත් සීමිත උපස්ථ ඉතිහාසයේ තබයි."));
+        var names=heads.Select(h=>h.Utc.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss")+"   •   "+h.Id[..10]).ToArray();
+        foreach(var (h,i) in heads.Select((h,i)=>(h,i))){
+            var bytes=Work(owner,"Verifying revision…",ct=>session.ReadRevisionAsync(h.Id,ct));
+            try{form.Add(H(names[i]));form.Note(Store.ReviewImage(bytes));}
+            finally{CryptographicOperations.ZeroMemory(bytes);}
+        }
+        var choice=form.Field(T("Keep","තබාගන්න"),Pick(names,localize:false));choice.SelectedIndex=-1;
+        if(!form.Run(()=>choice.SelectedIndex>=0 && Yes(T("Keep this entire version and discard any unsaved edits?","තෝරාගත් පිටපත තබා වෙනත් නොසුරැකි වෙනස්කම් ඉවත් කරන්නද?")),
+            T("Confirm selection","තේරීම තහවුරු කරන්න")))return null;
+        string id=heads[choice.SelectedIndex].Id;
+        return Work(owner,"Verifying your selection…",ct=>session.ResolveAsync(id,heads.Select(h=>h.Id).ToArray(),ct),false);
+    }
+}

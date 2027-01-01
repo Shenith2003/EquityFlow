@@ -50,8 +50,9 @@ public partial class Shell : Window
               case Key.L:LockNow();break;case Key.D:Go(0);break;default:e.Handled=false;break;
             }});
         };
-        Loaded+=(_,_)=>{Render();if(!Environment.GetCommandLineArgs().Contains("--smoke"))timer.Start();};
-        timer.Tick+=(_,_)=>{if(IsEnabled && IsVisible && !SessionLocked){Guard(BackupTick);if(IsEnabled)BackgroundTasks();}};
+        Loaded+=(_,_)=>{Render();if(!Environment.GetCommandLineArgs().Contains("--smoke")){timer.Start();StartUpdateCheck();}};
+        timer.Tick+=(_,_)=>{if(IsEnabled && IsVisible && !SessionLocked && !vm.Store.IsSaving && !vm.Store.HasPendingChanges &&
+            !OwnedWindows.Cast<Window>().Any(w=>w.IsVisible)){Guard(BackupTick);if(IsEnabled)BackgroundTasks();}};
         Closed+=(_,_)=>{timer.Stop();tray?.Dispose();};
     }
     void Go(int page){vm.Page=page;Render();}
@@ -62,6 +63,9 @@ public partial class Shell : Window
         var frame=new DockPanel();
         var rail=Sidebar();DockPanel.SetDock(rail,Dock.Left);frame.Children.Add(rail);
         var head=Header();DockPanel.SetDock(head,Dock.Top);frame.Children.Add(head);
+        if(vm.Store.IsCloud){
+            var status=DriveBar();DockPanel.SetDock(status,Dock.Top);frame.Children.Add(status);
+        }
         var p=Col().Gap(24,20,24,28);
         if(vm.Paper)p.Children.Add(Card(Pair(Txt(L("SIMULATION    •    Paper trading only","අත්හදා බැලීමක් පමණි"),14,"Warning",true),Btn("Exit simulation",()=>{vm.P=book.Portfolios.First(x=>!x.Virtual).Id;Go(0);})),10).Gap(bottom:10));
         var sub=Txt(vm.Day(vm.AsOf)+"    /    "+vm.Currency+"    /    "+(vm.Method==Method.FIFO?"FIFO":L("Weighted average","බරිත සාමාන්‍යය")),12,"Soft").Gap(top:4);
