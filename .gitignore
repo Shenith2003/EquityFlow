@@ -35,3 +35,13 @@ artifacts/
 *.pdb
 *.jsonl
 *.userprefs
+
+# Desktop OAuth client downloads, credentials and per-user token vaults
+client_secret*.json
+google*.json
+*credentials*.json
+*oauth*.json
+*token*.json
+*.dpapi
+*.oauth
+*.efcloud
