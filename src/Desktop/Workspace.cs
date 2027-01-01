@@ -90,10 +90,10 @@ public sealed class Workspace(Store store) : ObservableObject
         static string F(Snapshot s,string c)
         {
             var h=s.Holdings.FirstOrDefault(x=>x.Code==c);
-            return $"Cash   {Number(s.Cash)}    •    Buying power   {Number(s.BuyingPower)}\nBasis   {Number(s.Cost)}    •    Realized   {Number(s.Realized)}" +
-                (c.Length==0?"":$"\n{c}    {Number(h?.Quantity??0)} shares    •    Average   {Number(h?.Average)}    •    Cost   {Number(h?.Cost??0)}");
+            return $"{Label("Cash")}   {Number(s.Cash)}    •    {Label("Buying power")}   {Number(s.BuyingPower)}\n{Label("Basis")}   {Number(s.Cost)}    •    {Label("Realized")}   {Number(s.Realized)}" +
+                (c.Length==0?"":$"\n{c}    {Number(h?.Quantity??0)} {Label("shares")}    •    {Label("Average")}   {Number(h?.Average)}    •    {Label("Cost")}   {Number(h?.Cost??0)}");
         }
-        return $"Before\n{F(before,code)}\n\nAfter\n{F(after,code)}"+(after.Warnings.Count>0?"\n\n"+Join("\n",after.Warnings.Take(4)):"");
+        return $"{Label("Before")}\n{F(before,code)}\n\n{Label("After")}\n{F(after,code)}"+(after.Warnings.Count>0?"\n\n"+Join("\n",after.Warnings.Take(4).Select(UI.Message)):"");
     }
     public decimal? Goal(Item g)
     {
@@ -118,7 +118,7 @@ public sealed class Workspace(Store store) : ObservableObject
     {
         if(Paper)throw new InvalidOperationException("Switch to a real portfolio to export.");
         if(!Path.GetExtension(path).Equals(".json",StringComparison.OrdinalIgnoreCase))throw new ArgumentException("Use a JSON file for the MoneyFlow export.");
-        var events=Current.Ledger.Where(x=>x.Entry.Date.Date>=From && (x.Entry.Kind is Kind.Deposit or Kind.Withdrawal or Kind.Dividend || x.Fees!=0))
+        var events=Current.Ledger.Where(x=>x.Entry.Date.Date>=From && !x.Entry.ImportKey.StartsWith(MoneyFlowBridge.Prefix,StringComparison.Ordinal) && (x.Entry.Kind is Kind.Deposit or Kind.Withdrawal or Kind.Dividend || x.Fees!=0))
           .Select(x=>new {id=x.Entry.Id, origin="EquityFlow",x.Entry.PortfolioId,x.Entry.AccountId,date=x.Entry.Date,kind=x.Entry.Kind.ToString(),
           transferReference=x.Entry.Reference,brokerCash=x.Entry.Kind is Kind.Deposit or Kind.Withdrawal ? x.Amount:0,dividend=x.Dividend,x.Entry.ToBank,
           embeddedFee=x.Fees});

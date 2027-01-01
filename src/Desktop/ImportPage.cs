@@ -21,15 +21,15 @@ public partial class Shell
                 }), Btn(L("File formats","ගොනු වර්ග"), ImportHelp))));
         var export = Card(Col(
             Row(Glyph("\uE74E", "Accent", 21), Txt(L("Export a report","වාර්තා අපනයනය"), 16, "Ink", true).Gap(10)),
-            Txt(L("Create a filtered Excel, CSV or PDF statement. Export a separate MoneyFlow JSON file for future integration.",
-                "Excel, CSV හෝ PDF වාර්තාවක් සකසන්න. MoneyFlow සඳහා JSON ගොනුවක් සුරකින්න."), 13, "Soft").Gap(0, 12, 0, 12),
+            Txt(L("Export a filtered Excel, CSV or PDF statement. Transfer selected bank movements through MoneyFlow files.",
+                "Excel, CSV හෝ PDF වාර්තාවක් සකසන්න. තෝරාගත් බැංකු ගනුදෙනු MoneyFlow ගොනු හරහා හුවමාරු කරන්න."), 13, "Soft").Gap(0, 12, 0, 12),
             Bar(Btn(L("View reports","වාර්තා බලන්න"), () => Go(16), true),
-                Btn("MoneyFlow JSON", () =>
+                Btn("MoneyFlow ⇄", MoneyFlowFiles), Btn("MoneyFlow JSON", () =>
                 {
                     var path = OutFile($"MoneyFlow-{vm.AsOf:yyyyMMdd}.json", "JSON file|*.json");
                     if (path == null) return;
                     vm.MoneyFlow(path);
-                    Info("Saved a local export. No records were sent to MoneyFlow.");
+                    Info(L("Saved a local export. No records were sent to MoneyFlow.","ගොනුව සුරකින ලදී. MoneyFlow වෙත දත්ත යවා නැත."));
                 }))));
         var history = vm.Items("Import").OrderByDescending(i => i.Date).Select(i =>
             new { i.Date, Source = i.Name, Portfolio = vm.Port(i.PortfolioId), Account = vm.Broker(i.AccountId),
@@ -86,10 +86,11 @@ public partial class Shell
         var setup = new Form(this, L("1    Import destination","1    ආනයනය කරන ගිණුම"), 590, 405);
         setup.Add(H(file));
         setup.Note(account);
-        setup.Choice("When dividend destination is absent", ["Bank", "Broker"], "Bank");
-        setup.Note("Bank receipts count as dividend income outside broker cash. The original file is read only. Use a separate account for data that belongs to another broker.");
+        setup.Choice(L("When dividend destination is absent","ලාභාංශ ගිණුම සඳහන් වී නැති විට"), ["Bank", "Broker"], "Bank");
+        setup.Note(L("Bank receipts count as dividend income outside broker cash. The original file is read only. Use a separate account for data that belongs to another broker.",
+            "බැංකු ගිණුමට ලැබුණු ලාභාංශ තැරැව්කරුගේ මුදලට එකතු නොවේ. මුල් ගොනුව වෙනස් නොවේ. වෙනත් තැරැව්කරුවකුගේ වාර්තා සඳහා වෙනම ගිණුමක් තෝරන්න."));
         if (!setup.Run(() => true, L("Read and validate","කියවා පරීක්ෂා කරන්න"))) return;
-        bool bank = setup.S("When dividend destination is absent") == "Bank";
+        bool bank = setup.S(L("When dividend destination is absent","ලාභාංශ ගිණුම සඳහන් වී නැති විට")) == "Bank";
         var original = book;
         string? ocr = vm.Store.GetSecret("OCR");
         var loading = new Form(this, L("Checking records…","වාර්තා පරීක්ෂා කරමින්…"), 475, 215);
@@ -110,7 +111,11 @@ public partial class Shell
         };
         loading.Run();
         if (plan == null) return;
+        ReviewPlan(plan,original,p,a,account,file);
+    }
 
+    void ReviewPlan(ImportPlan plan,Book original,string p,string a,string account,string file)
+    {
         var review = new Form(this, L("2    Review records","2    වාර්තා සමාලෝචනය"), 1180, 760);
         review.Note(account + "    /    " + file);
         review.Add(Txt(string.Join("   •   ", plan.Sheets), 12, "Accent", true).Gap(bottom: 10));
@@ -120,18 +125,19 @@ public partial class Shell
         grid.Columns.Clear();
         grid.Columns.Add(new DataGridTemplateColumn
         {
-            Header = "Import",
+            Header = L("Import","එක්කරන්න"),
             Width = 68,
             CellTemplate = ImportToggle(() => summary.Text = plan.Report())
         });
         foreach (string field in new[] { "Type", "Date", "Code", "Quantity", "Price", "Fee", "Amount", "Status", "Reference", "Source" })
         {
             var binding = new Binding(field) { TargetNullValue = "—" };
+            if(vm.IsSi && field is "Status" or "Type"){binding.Converter=SinhalaCell.Instance;binding.ConverterParameter=field;}
             if (field == "Date") binding.StringFormat = "{0:yyyy-MM-dd}";
             if (field is "Price" or "Fee" or "Amount" or "Quantity") binding.StringFormat = "{0:#,##0.00##########}";
             grid.Columns.Add(new DataGridTextColumn
             {
-                Header = field == "Amount" ? "Net / amount" : field, Binding = binding, MinWidth = 74, MaxWidth = 440,
+                Header = field == "Amount" ? L("Net / amount","ශුද්ධ අගය") : UI.Heading(field), Binding = binding, MinWidth = 74, MaxWidth = 440,
                 Width = DataGridLength.Auto, SortMemberPath = field
             });
         }
@@ -152,7 +158,7 @@ public partial class Shell
                     (r.Record is Entry e ? $"\n{e.Date:yyyy-MM-dd HH:mm}   {e.Code}   {e.Kind}   Commission {Number(e.Fee)}   Other fees {Number(e.OtherFee)}   Tax {Number(e.Tax)}" : "");
         };
         review.Add(detail.Gap(top: 8, bottom: 10));
-        review.Add(new Expander { Header = "Column mappings", Foreground = B("Ink"),
+        review.Add(new Expander { Header = L("Column mappings","තීරු ගැළපීම්"), Foreground = B("Ink"),
             Content = Txt(string.Join("\n\n", plan.Mappings), 13, "Soft").Gap(top: 8) });
         Entry? correction = null;
         review.Footer.Children.Add(Btn("Review existing entry", () =>
