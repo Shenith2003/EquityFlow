@@ -43,6 +43,31 @@ public sealed class ExchangeTests
         Assert.Contains("Matched", results);
         Assert.DoesNotContain("Difference", results);
         Assert.Empty(Importer.Preview(path, book, "p", "a").Changes());
+        // Use an isolated, encrypted test file. No archive or application data folder is reused.
+        var folder = Directory.CreateTempSubdirectory("EquityFlow-verify-");
+        string db = Path.Combine(folder.FullName, "verification.db");
+        try
+        {
+            using (var store = new Store(db))
+            {
+                store.Save(book.Portfolios.Single(), book.Accounts.Single());
+                var batch = Importer.Preview(path, store.Load(), "p", "a");
+                store.Save(batch.Changes());
+                store.CheckIntegrity();
+            }
+            using (var reopened = new Store(db))
+            {
+                var saved = reopened.Load();
+                var snapshot = Engine.Calculate(saved, DateTime.MaxValue, "p", "a");
+                Assert.Equal(results, plan.Reconcile(snapshot));
+                Assert.Equal(book.Entries.Count, saved.Entries.Count);
+                Assert.Empty(Importer.Preview(path, saved, "p", "a").Changes());
+            }
+        }
+        finally
+        {
+            folder.Delete(true);
+        }
         Assert.Equal(original, SHA256.HashData(File.ReadAllBytes(path)));
     }
 
