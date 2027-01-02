@@ -76,7 +76,7 @@ public partial class Shell
             if(!Favorite("TEST"))throw new InvalidOperationException("Favorite did not persist.");
             if(ManagedRows().Count(x=>x._ is Entry)!=3)throw new InvalidOperationException("Manage records missed ledger entries.");
             await VerifyDriveUI(root);
-            File.AppendAllText(log,"Manage records, cloud settings, in-memory save, failure and retry verified\n");
+            File.AppendAllText(log,"Manage records, cloud settings, in-memory save, close warning, automatic retry and back up & close verified\n");
             File.AppendAllText(log,"Simulation and consolidation verified\nPASS\n");
             Application.Current.Shutdown(0);
         }catch(Exception e){File.WriteAllText("smoke-error.log",e.ToString());Application.Current.Shutdown(2);}
@@ -119,16 +119,38 @@ public partial class Shell
         fake.Offline=true;
         try{model.Save(new Item("Journal","Retry record"));throw new InvalidOperationException("False acknowledgement.");}
         catch(CloudException)when(store.HasPendingChanges){}
+        void AttemptClose(string action)
+        {
+            bool seen=false;
+            Dispatcher.InvokeAsync(()=>{
+                var warning=window.OwnedWindows.OfType<Form>().FirstOrDefault(w=>w.IsVisible);
+                if(warning==null)return;
+                var button=warning.Footer.Children.OfType<Button>().FirstOrDefault(b=>b.Content as string==action);
+                if(button==null){warning.Close();return;}
+                seen=true;
+                button.Command.Execute(null);
+            },DispatcherPriority.ApplicationIdle);
+            window.Close();
+            if(!seen)throw new InvalidOperationException("Missing exit choice: "+action);
+        }
+        AttemptClose("Keep open");
+        if(!window.IsVisible||!store.HasPendingChanges)throw new InvalidOperationException("Unconfirmed edit lost.");
         fake.Offline=false;
-        window.SyncDrive();
-        if(store.HasPendingChanges||model.Data.Items.Count!=2)throw new InvalidOperationException("Cloud retry failed.");
+        for(int i=0;i<120 && (store.HasPendingChanges||model.Data.Items.Count!=2);i++)await Task.Delay(150);
+        if(store.HasPendingChanges||model.Data.Items.Count!=2)throw new InvalidOperationException("Automatic Drive retry failed.");
         window.Go(18);await Task.Delay(230);
         window.UpdateLayout();
         var bmp=new RenderTargetBitmap((int)window.ActualWidth,(int)window.ActualHeight,96,96,PixelFormats.Pbgra32);
         bmp.Render(window);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
         using(var stream=File.Create(Path.Combine(root,"Cloud.png")))png.Save(stream);
         model.Set("Language","සිංහල");window.Go(19);window.UpdateLayout();
-        window.Close();
+        model.Set("Language","English");window.Go(19);
+        fake.Offline=true;
+        try{model.Save(new Item("Journal","Back up before closing"));throw new InvalidOperationException("False acknowledgement.");}
+        catch(CloudException)when(store.HasPendingChanges){}
+        fake.Offline=false;
+        AttemptClose("Back up & close");
+        if(window.IsVisible||store.HasPendingChanges||model.Data.Items.Count!=3)throw new InvalidOperationException("Exit backup failed.");
     }
 
     async Task VerifyFullScreen()

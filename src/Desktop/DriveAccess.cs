@@ -30,7 +30,16 @@ internal static class DriveAccess
         form.Add(new ProgressBar{IsIndeterminate=true,Height=5});
         bool finished=false;Exception? failure=null;TData result=default!;
         if(cancellable)form.Footer.Children.Add(Btn("Cancel",()=>cancel.Cancel()));
-        form.Closing+=(_,e)=>{if(!finished){e.Cancel=true;if(cancellable)cancel.Cancel();}};
+        var closingNote=Txt(T("Still working. Leave EquityFlow open until Drive confirms the operation.",
+            "තවම අවසන් නැහැ. Drive තහවුරු කරන තුරු යෙදුම විවෘතව තබන්න."),12,"Warning",true);
+        closingNote.Visibility=Visibility.Collapsed;
+        form.Add(closingNote.Gap(top:8));
+        form.Closing+=(_,e)=>{
+            if(finished)return;
+            e.Cancel=true;
+            if(cancellable)cancel.Cancel();
+            else closingNote.Visibility=Visibility.Visible;
+        };
         form.Loaded+=async (_,_)=>{
             try{result=await Task.Run(()=>task(cancel.Token));}
             catch(Exception e){failure=e;}

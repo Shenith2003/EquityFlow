@@ -79,8 +79,13 @@ public partial class Shell
         submit.IsDefault = true;
         form.Footer.Children.Add(submit);
         form.Footer.Children.Add(Btn(L("Exit app", "ඉවත් වන්න"), form.Close));
+        form.Closing += (_, e) =>
+        {
+            if (form.DialogResult != true && SessionLocked && !CanLeaveDrive(form)) e.Cancel = true;
+        };
         form.Loaded += (_, _) => pin.Focus();
-        return form.ShowDialog() == true;
+        try { return form.ShowDialog() == true; }
+        finally { pin.Clear(); }
     }
 
     void LockNow()
@@ -97,22 +102,30 @@ public partial class Shell
         var roots = windows.Select(w => w.Content).OfType<UIElement>().Where(c => c.Visibility == Visibility.Visible).ToArray();
         // Hiding a modal Window would close its message loop and lose edits. Conceal the content instead.
         foreach (var root in roots) root.SetCurrentValue(VisibilityProperty, Visibility.Hidden);
-        try
+        Prompt();
+        void Prompt()
         {
-            if (!AskForPin(active))
+            try
             {
-                Application.Current.Shutdown();
-                return;
+                if (AskForPin(active))
+                {
+                    SessionLocked = false;
+                    lastUse = Environment.TickCount64;
+                    foreach (var root in roots) root.SetCurrentValue(VisibilityProperty, Visibility.Visible);
+                    return;
+                }
             }
-        }
-        catch
-        {
+            catch
+            {
+                // Stay masked while the automatic retry timer finishes a pending write.
+                if (!CanLeaveDrive(active))
+                {
+                    Dispatcher.InvokeAsync(Prompt, DispatcherPriority.Background);
+                    return;
+                }
+            }
             Application.Current.Shutdown();
-            return;
         }
-        SessionLocked = false;
-        lastUse = Environment.TickCount64;
-        foreach (var root in roots) root.SetCurrentValue(VisibilityProperty, Visibility.Visible);
     }
 
     void PrivacySettings()

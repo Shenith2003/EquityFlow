@@ -160,7 +160,14 @@ public class Form : Window
     public bool Run(Func<bool>? submit=null,string button="Save")
     {
         if(submit!=null)Footer.Children.Add(Btn(button,()=>{
-           try{if(submit())DialogResult=true;}catch(Exception e){error.Text=Message(e.Message);}
+           try{if(submit())DialogResult=true;}
+           catch(CloudException e) when(e.EditCommitted){
+               // The transaction already exists in memory. Another submit could duplicate it.
+               Error(Sinhala?"වෙනස මතකයේ රැඳී තිබේ. උපස්ථය තවම තහවුරු වී නැහැ. නැවත ඇතුළත් නොකර Drive තත්ත්වය බලන්න.":
+                   "The edit is in memory. The Drive backup is unconfirmed. Check the backup status before entering anything again.\n\n"+e.Message);
+               DialogResult=false;
+           }
+           catch(Exception e){error.Text=Message(e.Message);}
         },true));
         Footer.Children.Add(Btn(submit==null?"Close":"Cancel",Close));
         return ShowDialog()==true;

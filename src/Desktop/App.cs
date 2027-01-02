@@ -19,6 +19,7 @@ public sealed class App : Application
         {
             var app=new App{ShutdownMode=ShutdownMode.OnExplicitShutdown};
             bool smoke=args.Contains("--smoke");
+            if(!smoke)Shell.WarnAboutInterruptedBackup();
             app.DispatcherUnhandledException+=(_,e)=>{if(!smoke){MessageBox.Show(e.Exception.Message,"EquityFlow",MessageBoxButton.OK,MessageBoxImage.Warning);e.Handled=true;}};
             string? test=smoke?Path.Combine(Path.GetTempPath(),"ef-ui-"+Guid.NewGuid().ToString("N"),"test.db"):null;
             if(test!=null)Directory.CreateDirectory(Path.GetDirectoryName(test)!);

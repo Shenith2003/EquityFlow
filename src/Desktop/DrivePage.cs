@@ -13,32 +13,19 @@ public partial class Shell
     internal bool ReopenAfterSwitch {get;private set;}
     CloudSession Vault=>vm.Store.Cloud??throw new InvalidOperationException("Connect to Drive first.");
     bool Pending=>vm.Store.HasPendingChanges;
-    string SyncLabel=>Pending ? L("Pending • changes only in memory. Retry Sync now.","තහවුරු වී නැහැ • නැවත සමමුහුර්ත කරන්න.") :
-        vm.Store.SyncError!="" ? L("Sync failed","සමමුහුර්ත කිරීම අසාර්ථකයි") :
-        L("Drive verified","Drive තහවුරු කළා")+"   •   "+Vault.LastSyncUtc?.ToLocalTime().ToString("yyyy-MM-dd HH:mm:ss");
 
     internal void AttachDrive(GoogleDrive? drive)
     {
         accountDrive=drive;
         if(!vm.Store.IsCloud)return;
-        nextDriveCheck=DateTime.UtcNow.AddMinutes(5);
-        Closed+=(_,_)=>driveLifetime.Cancel();
+        nextDriveCheck=DateTime.UtcNow.AddSeconds(30);
+        AttachBackupProtection();
         timer.Tick+=(_,_)=>CheckOtherDevices();
         vm.Store.WaitForSave=save=>{
             if(!Dispatcher.CheckAccess()){save().GetAwaiter().GetResult();return;}
             Window owner=Application.Current.Windows.OfType<Window>().LastOrDefault(w=>w.IsActive && w.IsVisible)??this;
-            DriveAccess.Work(owner,L("Saving and checking your data…","සුරකිමින් හා පරීක්ෂා කරමින්…"),
+            DriveAccess.Work(owner,L("Backing up to Drive and verifying…","Drive උපස්ථය සුරකිමින් සහ පරීක්ෂා කරමින්…"),
                 async _=>{await save().ConfigureAwait(false);return true;},false);
-        };
-        vm.Store.SyncChanged+=()=>Dispatcher.InvokeAsync(()=>{
-            if(!IsVisible||SessionLocked||cloudStatus==null)return;
-            cloudStatus.Text=SyncLabel;
-            cloudStatus.Foreground=B(Pending?"Bad":"Accent");
-        });
-        Closing+=(_,e)=>{
-            if(vm.Store.IsSaving){e.Cancel=true;return;}
-            if(Pending && !Yes(L("An edit is still unconfirmed. Closing will discard its in-memory copy. Close anyway?",
-                "තහවුරු නොකළ වෙනසක් මතකයේ තිබේ. වසා දැමුවොත් එය නැති වේ. තවදුරටත් වසන්නද?")))e.Cancel=true;
         };
     }
 
@@ -47,7 +34,7 @@ public partial class Shell
     async void CheckOtherDevices()
     {
         if(driveChecking || DateTime.UtcNow<nextDriveCheck || !DriveIdle())return;
-        driveChecking=true;nextDriveCheck=DateTime.UtcNow.AddMinutes(5);
+        driveChecking=true;nextDriveCheck=DateTime.UtcNow.AddSeconds(30);
         var previous=Vault.CurrentRevision;
         try
         {
@@ -61,7 +48,7 @@ public partial class Shell
                 cloudStatus.Text=L("Review changes on Drive • Sync now","Drive වෙනස්කම් පරීක්ෂා කරන්න");
                 cloudStatus.Foreground=B("Warning");
             }
-            else if(cloudStatus!=null){cloudStatus.Text=SyncLabel;cloudStatus.Foreground=B("Accent");}
+            else UpdateBackupStatus();
         }
         catch(Exception e){
             if(DriveIdle() && cloudStatus!=null){cloudStatus.Text=Store.SafeCloudMessage(e);cloudStatus.Foreground=B("Warning");}
@@ -70,7 +57,8 @@ public partial class Shell
     }
     FrameworkElement DriveBar()
     {
-        cloudStatus=Txt(SyncLabel,12,Pending||vm.Store.SyncError!=""?"Bad":"Accent",true);
+        backupDetail=null;
+        cloudStatus=Txt(SyncLabel,12,BackupColor,true);
         return new Border{Background=B("Tint"),Padding=new(24,5,18,0),
             Child=Pair(cloudStatus,Bar(Btn(L("Sync now","සමමුහුර්ත කරන්න"),SyncDrive),
                 Btn(L("Cloud & account","වලාකුළු ගබඩාව හා ගිණුම"),()=>Go(19))))};
@@ -91,7 +79,8 @@ public partial class Shell
         else
         {
             body.Children.Add(Txt(accountDrive?.Email??"Drive",15,"Ink",true));
-            body.Children.Add(Txt(SyncLabel+"   •   "+L("Encrypted in your Google Drive","ඔබේ Google Drive තුළ සංකේතනය කර ඇත"),13,Pending?"Bad":"Accent").Gap(top:5,bottom:8));
+            backupDetail=Txt(SyncLabel,13,BackupColor,true);
+            body.Children.Add(backupDetail.Gap(top:5,bottom:8));
             if(vm.Store.SyncError!="")body.Children.Add(Txt(vm.Store.SyncError,13,"Bad").Gap(bottom:9));
             if(Vault.CleanupDeferred)body.Children.Add(Txt(L("Backup cleanup is pending.","පැරණි උපස්ථ ඉවත් කිරීම පසුව සිදු වේ."),12,"Warning"));
             if(quota!="")body.Children.Add(Txt(quota,13,"Soft").Gap(bottom:8));
@@ -100,8 +89,8 @@ public partial class Shell
                 Btn(L("Backups","උපස්ථ"),()=>Go(18)),Btn(L("Switch account","ගිණුම මාරු කරන්න"),()=>Reopen("Switch")),
                 Btn(L("Sign out","ඉවත් වන්න"),()=>Reopen("Disconnect")),
                 Btn(L("Local mode","දේශීය ගබඩාව"),()=>Reopen("Local"))));
-            body.Children.Add(Txt(L("Every change is checked against Drive. Local mode opens a separate book. It does not download a copy.",
-                "සෑම වෙනසක්ම Drive සමඟ සසඳයි. දේශීය ගබඩාව විවෘත කිරීමෙන් Drive දත්ත බාගන්නේ නැහැ."),12,"Soft"));
+            body.Children.Add(Txt(L("Auto backup is on. Every saved change is encrypted and checked against Drive. Keep the app open until Drive confirms it. Local mode uses a separate book.",
+                "ස්වයංක්‍රීය උපස්ථ සක්‍රියයි. සුරකින සෑම වෙනසක්ම සංකේතනය කර Drive වෙතින් තහවුරු කරන තුරු යෙදුම විවෘතව තබන්න. දේශීය කළඹ වෙනම පවතී."),12,"Soft"));
         }
         body.Children.Add(DriveAccess.PolicyLinks().Gap(top:8));
         return Card(body);
@@ -132,7 +121,7 @@ public partial class Shell
 
     void SyncDrive()
     {
-        if(fetching||backupRunning||vm.Store.IsSaving)return;
+        if(fetching||backupRunning||vm.Store.IsSaving||retryInProgress)return;
         try{
             DriveAccess.Work(this,L("Checking Google Drive…","Google Drive පරීක්ෂා කරමින්…"),_=>{
                 vm.Store.Synchronize();return Task.FromResult(true);
