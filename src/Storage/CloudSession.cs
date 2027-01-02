@@ -74,6 +74,23 @@ public sealed partial class CloudSession : IDisposable
         password = new UTF8Encoding(false, true).GetBytes(passphrase);
     }
 
+    internal bool MatchesPassphrase(string value)
+    {
+        if (string.IsNullOrWhiteSpace(value) || value.Length is < 12 or > 1024) return false;
+        byte[] candidate;
+        try { candidate = new UTF8Encoding(false, true).GetBytes(value); }
+        catch (EncoderFallbackException) { return false; }
+        try
+        {
+            // A background upload may hold the network gate for some time.
+            // Only coordinate with disposal while reading the session password.
+            lock (password)
+                return !disposed && remote.AccountId == AccountId &&
+                    CryptographicOperations.FixedTimeEquals(password, candidate);
+        }
+        finally { CryptographicOperations.ZeroMemory(candidate); }
+    }
+
     private void CheckAccount()
     {
         ObjectDisposedException.ThrowIf(disposed, this);
@@ -313,8 +330,11 @@ public sealed partial class CloudSession : IDisposable
         gate.Wait();
         try
         {
-            disposed = true;
-            CryptographicOperations.ZeroMemory(password);
+            lock (password)
+            {
+                disposed = true;
+                CryptographicOperations.ZeroMemory(password);
+            }
             foreach (var secret in keys.Values) CryptographicOperations.ZeroMemory(secret);
             keys.Clear();
             if (currentDigest != null) CryptographicOperations.ZeroMemory(currentDigest);

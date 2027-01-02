@@ -235,6 +235,45 @@ public sealed class GoogleDriveTests
     }
 
     [Fact]
+    public async Task StaleSignOutCannotClearHelloForAnotherUserAndOfflineSignOutClearsOnlyCurrentUser()
+    {
+        using var f=new Fixture(builtIn:true);
+        using var first=await f.Open();
+        var previous=HelloUnlock.ForDrive(first);
+        Assert.True(await previous.EnrollAsync("first sample passphrase",()=>Task.FromResult(true)));
+        Assert.Single(Directory.GetFiles(Path.Combine(f.Root.FullName,"Hello")));
+        f.Subject="sample-002";
+        using var second=await f.Open(true);
+        var current=HelloUnlock.ForDrive(second);
+        Assert.False(current.Enrolled);
+        Assert.True(await current.EnrollAsync("second sample passphrase",()=>Task.FromResult(true)));
+        await first.SignOutAsync(default);
+        Assert.True(current.Enrolled);
+        f.OfflineRevoke=true;
+        await Assert.ThrowsAsync<GoogleDriveException>(()=>second.SignOutAsync(default));
+        Assert.False(current.Enrolled);
+        Assert.False(f.Auth.HasSession);
+        Assert.True(previous.Enrolled);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ForgetOnDeviceRemovesHelloOnlyForTheIdentifiableGrant(bool damaged)
+    {
+        using var f=new Fixture();
+        using var api=await f.Open();
+        var vault=HelloUnlock.ForDrive(api);
+        Assert.True(await vault.EnrollAsync("temporary sample only",()=>Task.FromResult(true)));
+        if(damaged)File.WriteAllText(Path.Combine(f.Root.FullName,"session-v1.dpapi"),"broken");
+        f.Auth.ForgetOnDevice();
+        f.Auth.ForgetOnDevice();
+        Assert.False(f.Auth.HasSession);
+        Assert.Equal(damaged,vault.Enrolled);
+        Assert.Equal(0,f.Revocations);
+    }
+
+    [Fact]
     public async Task WrongSubjectCannotCrossARefreshAndSwitchInvalidatesTheOldClient()
     {
         using var f=new Fixture();

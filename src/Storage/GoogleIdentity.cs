@@ -8,6 +8,7 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 
 [assembly: InternalsVisibleTo("Tests")]
+[assembly: InternalsVisibleTo("EquityFlow")]
 
 namespace EquityFlow;
 
@@ -38,6 +39,7 @@ public sealed partial class GoogleDrive : ICloudRemote, IDisposable
     bool disposed;
     public string AccountId { get; private set; } = "";
     public string Email { get; private set; } = "";
+    internal HelloUnlock QuickUnlock => identity.QuickUnlock(client.Id,AccountId);
 
     internal GoogleDrive(GoogleIdentity identity, GoogleIdentity.Client client, HttpMessageHandler handler)
     {
@@ -209,13 +211,31 @@ internal sealed class GoogleIdentity
         }
     }
     internal bool HasSession => Configured && File.Exists(Path.Combine(folder,SessionName));
+    internal HelloUnlock QuickUnlock(string clientId,string subject) =>
+        new(Path.Combine(folder,"Hello"),clientId+"/"+subject);
+
     internal void ForgetOnDevice()
     {
         lock(vault)
         {
-            var file=Path.Combine(folder,SessionName);
-            if(File.Exists(file))File.Delete(file);
+            if(!File.Exists(Path.Combine(folder,SessionName)))return;
+            Grant? previous=null;
+            try { previous=Read<Grant>(SessionName); }
+            catch(GoogleDriveException)
+            {
+                // A damaged grant can still be forgotten. Never guess which
+                // account's quick unlock to remove.
+            }
+            RemoveGrant(previous);
         }
+    }
+
+    void RemoveGrant(Grant? previous)
+    {
+        if(previous is { Client.Length: > 0, Subject.Length: > 0 } && ValidId(previous.Client) &&
+            Regex.IsMatch(previous.Subject,@"\A[A-Za-z0-9._-]{1,255}\z"))
+            QuickUnlock(previous.Client,previous.Subject).Remove();
+        File.Delete(Path.Combine(folder,SessionName));
     }
 
     static byte[] Purpose(string name) => Encoding.UTF8.GetBytes("EquityFlow/Google/v1/" + name);
@@ -336,7 +356,7 @@ internal sealed class GoogleIdentity
         lock (vault)
         {
             if (!IsActive(current)) return false;
-            try { File.Delete(Path.Combine(folder,SessionName)); }
+            try { RemoveGrant(current); }
             catch (Exception e) when (e is IOException or UnauthorizedAccessException)
             {
                 throw new GoogleDriveException("Windows could not remove this login. Remove EquityFlow from your Google Account connections.");
