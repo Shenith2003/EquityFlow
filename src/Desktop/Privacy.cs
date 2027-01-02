@@ -141,9 +141,33 @@ public partial class Shell
     {
         bool enabled = vm.Store.HasPin;
         var hello = HelloUnlock.ForApp(vm.Store);
-        var form = new Form(this, L("Application lock", "යෙදුමේ අගුල"), 520, enabled ? 650 : 546);
-        form.Note(L("The lock protects your screen on startup and after inactivity. Keep your Windows account private.",
-            "යෙදුම ආරම්භයේදී සහ භාවිතා නොකළ විට තිරය අගුළු දමයි."));
+        bool enrolled = enabled && hello.Enrolled;
+        var form = new Form(this, L("Application lock", "යෙදුමේ අගුල"), 565, enabled ? 741 : 640);
+        var lockState = enabled ? L("App lock is on", "යෙදුමේ අගුල සක්‍රියයි") : L("App lock is off", "යෙදුමේ අගුල අක්‍රියයි");
+        var helloState = enrolled ? L("Windows Hello for the app is on", "යෙදුම සඳහා Windows Hello සක්‍රියයි")
+            : L("Windows Hello for the app is off", "යෙදුම සඳහා Windows Hello අක්‍රියයි");
+        var result = Txt(L("You can test Windows Hello without changing any settings.",
+            "සැකසුම් වෙනස් නොකර Windows Hello පරීක්ෂා කළ හැකියි."), 12, "Soft").Gap(top: 8);
+        var test = Btn(L("Test Windows Hello", "Windows Hello පරීක්ෂා කරන්න"), () =>
+        {
+            try
+            {
+                bool verified = HelloDialogs.Test(form);
+                result.Foreground = B(verified ? "Good" : "Warning");
+                result.Text = verified
+                    ? L("Windows Hello verified you. Settings unchanged.", "Windows Hello තහවුරු කිරීම සාර්ථකයි. සැකසුම් වෙනස් වුණේ නැහැ.")
+                    : L("Windows Hello test cancelled. Settings unchanged.", "Windows Hello පරීක්ෂාව අවලංගු වුණා. සැකසුම් වෙනස් වුණේ නැහැ.");
+            }
+            catch (InvalidOperationException ex)
+            {
+                result.Foreground = B("Bad");
+                result.Text = L("Windows Hello test unavailable. ", "Windows Hello පරීක්ෂා කළ නොහැක. ") + ex.Message;
+            }
+        });
+        form.Add(Card(Col(Pair(Col(Txt(lockState, 14, "Ink", true), Txt(helloState, 13, "Soft").Gap(top: 3)),
+            test.Gap(left: 8)), result), 14, "Tint").Gap(bottom: 12));
+        form.Note(L("Set an app PIN to lock at startup, after inactivity or with Ctrl+L. Drive quick unlock is a separate setting under Cloud & account.",
+            "ආරම්භයේදී, නිෂ්ක්‍රීය වූ විට හෝ Ctrl+L මඟින් අගුළු දැමීමට යෙදුමේ PIN සකසන්න. Drive ඉක්මන් පිවිසුම වලාකුළු ගබඩාව හා ගිණුම යටතේ වෙනම සකසන්න."));
         var current = enabled ? form.Secret(L("Current PIN or password", "දැනට ඇති රහස් අංකය හෝ මුරපදය")) : null;
         var next = form.Secret(L("New PIN or password · at least 4 characters", "නව රහස් අංකය හෝ මුරපදය · අවම අක්ෂර 4"));
         var confirm = form.Secret(L("Repeat new PIN or password", "නැවත ඇතුළත් කරන්න"));
@@ -153,7 +177,7 @@ public partial class Shell
             ["1", "2", "5", "10", "15", "30", "60", "120"], vm.Get("LockMinutes", "15"));
         var useHello = new CheckBox {
             Content = L("Unlock this app with Windows Hello", "Windows Hello මඟින් යෙදුම විවෘත කරන්න"),
-            Foreground = B("Ink"), IsChecked = hello.Enrolled, IsEnabled = WindowsHello.Supported || hello.Enrolled
+            Foreground = B("Ink"), IsChecked = enrolled, IsEnabled = WindowsHello.Supported || enrolled
         };
         form.Add(useHello.Gap(bottom: 6));
         form.Note(L("On Windows 11, use your face, fingerprint or Windows PIN. Keep your app PIN as a fallback.",

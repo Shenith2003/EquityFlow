@@ -35,6 +35,11 @@ internal static class HelloDialogs
         return result;
     }
 
+    // A one-off verification only. Never consult an enrollment or persist the result.
+    internal static bool Test(Window owner)=>
+        Verify(owner,T("Test Windows Hello for EquityFlow. Your settings will stay the same.",
+            "EquityFlow සඳහා Windows Hello පරීක්ෂා කරන්න. සැකසුම් වෙනස් නොවේ."),verify=>verify());
+
     internal static bool Enable(Window owner,HelloUnlock credential,string value,string message)=>
         Verify(owner,message,verify=>credential.EnrollAsync(value,verify));
 
