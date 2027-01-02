@@ -26,6 +26,29 @@ function Write-LifecycleResult([string]$Message) {
     Write-Output $Message
 }
 
+function Get-LifecycleVersion([string]$Value) {
+    $parsed = $null
+    if (![version]::TryParse($Value, [ref]$parsed) -or $parsed.Build -lt 0 -or $parsed.Revision -ne -1 -or
+        $parsed.ToString() -ne $Value -or $parsed.Major -gt 255 -or $parsed.Minor -gt 255 -or $parsed.Build -gt 65535) {
+        throw "Expected a three-part MSI version, found '$Value'."
+    }
+    return $parsed
+}
+
+function Get-PayloadVersion([string]$Payload) {
+    $exe = (Resolve-Path -LiteralPath (Join-Path $Payload 'EquityFlow.exe')).Path
+    $value = [Diagnostics.FileVersionInfo]::GetVersionInfo($exe).ProductVersion.Split('+')[0]
+    return Get-LifecycleVersion $value
+}
+
+function Get-SyntheticBaseline([version]$Target) {
+    # Without a previous executable, vary only the MSI version for an installer-only test.
+    if ($Target.Build -gt 0) { return [version]::new($Target.Major, $Target.Minor, $Target.Build - 1) }
+    if ($Target.Minor -gt 0) { return [version]::new($Target.Major, $Target.Minor - 1, 0) }
+    if ($Target.Major -gt 0) { return [version]::new($Target.Major - 1, 0, 0) }
+    throw 'There is no lower version for an upgrade test.'
+}
+
 function Get-MsiValue($Object, [string]$Name, [object[]]$Values = @()) {
     $Object.GetType().InvokeMember($Name, [Reflection.BindingFlags]::GetProperty, $null, $Object, $Values)
 }
@@ -54,7 +77,7 @@ function Assert-FixtureProperties([string]$File, [string]$Version, [string]$Code
     } finally { [void][Runtime.InteropServices.Marshal]::ReleaseComObject($database) }
 }
 
-function New-InstallerFixture([string]$Version, [string]$Payload) {
+function New-InstallerFixture([string]$Version, [string]$Payload, [string]$ExpectedExeVersion) {
     $dir = Join-Path $work $Version
     [void][IO.Directory]::CreateDirectory($dir)
     $package = Join-Path $dir 'fixture.msi'
@@ -64,8 +87,8 @@ function New-InstallerFixture([string]$Version, [string]$Payload) {
     foreach ($file in 'EquityFlow.exe','THIRD-PARTY-NOTICES.txt') {
         Copy-Item -LiteralPath (Join-Path $Payload $file) -Destination (Join-Path $dir $file)
     }
-    $actual = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $dir 'EquityFlow.exe')).ProductVersion.Split('+')[0]
-    if ($PreviousPayload -and $actual -ne $Version) { throw "The $Version fixture needs a $Version executable, found $actual." }
+    $actual = (Get-PayloadVersion $dir).ToString()
+    if ($actual -ne $ExpectedExeVersion) { throw "The $Version fixture needs a $ExpectedExeVersion executable, found $actual." }
     Set-Content -LiteralPath $guide -Value "Synthetic installation marker $id $Version" -Encoding UTF8
     [xml]$recipe = Get-Content -LiteralPath (Join-Path $root 'installer\EquityFlow.wxs') -Raw -Encoding UTF8
     $packageNode = $recipe.Wix.Package
@@ -150,6 +173,15 @@ function Confirm-DataMarker {
 Push-Location $root
 $fixtures = @()
 try {
+    $props = [xml](Get-Content -LiteralPath 'Directory.Build.props' -Raw)
+    $target = Get-LifecycleVersion $props.Project.PropertyGroup.Version
+    if ((Get-PayloadVersion $CurrentPayload) -ne $target) {
+        throw "Publish the current $target executable before testing the installer."
+    }
+    $baseline = if ($PreviousPayload) { $PreviousPayload } else { $CurrentPayload }
+    $baselineExe = Get-PayloadVersion $baseline
+    $previous = if ($PreviousPayload) { $baselineExe } else { Get-SyntheticBaseline $target }
+    if ($previous -ge $target) { throw "Previous payload $previous must be older than $target." }
     foreach ($path in $program,$defaultProgram,$data,$shortcut,$key,$work) {
         if (Test-Path -LiteralPath $path) { throw "Test location already exists: $path" }
     }
@@ -159,9 +191,8 @@ try {
     $art = Join-Path $work 'art'
     New-EquityFlowWizardAssets $art
     $extension = Get-EquityFlowUiExtension
-    $baseline = if ($PreviousPayload) { $PreviousPayload } else { $CurrentPayload }
-    $old = New-InstallerFixture '1.1.0' $baseline
-    $next = New-InstallerFixture '1.2.0' $CurrentPayload
+    $old = New-InstallerFixture $previous $baseline $baselineExe
+    $next = New-InstallerFixture $target $CurrentPayload $target
     Write-LifecycleResult "Executable versions $($old.ExeVersion) to $($next.ExeVersion)"
     if ($old.Code -eq $next.Code) { throw 'A major upgrade requires different product IDs.' }
     foreach ($fixture in $next,$old) {
@@ -170,14 +201,14 @@ try {
     $fixtures = @($next,$old)
     Invoke-InstallerFixture $old 'install'
     Confirm-InstallerFixture $old
-    Write-LifecycleResult 'PASS install 1.1.0 to a custom path, registration, shortcut and all file hashes'
+    Write-LifecycleResult "PASS install $previous to a custom path, registration, shortcut and all file hashes"
     [void][IO.Directory]::CreateDirectory($data)
     Set-Content -LiteralPath $marker -Value $id -Encoding UTF8
     Invoke-InstallerFixture $next 'upgrade'
     Confirm-InstallerFixture $next
     if ((Get-MsiValue $installer ProductState @($old.Code)) -ne -1) { throw 'Previous installation is still registered.' }
     Confirm-DataMarker
-    Write-LifecycleResult 'PASS unattended upgrade 1.2.0 without INSTALLDIR, custom path and synthetic data preserved'
+    Write-LifecycleResult "PASS unattended upgrade $target without INSTALLDIR, custom path and synthetic data preserved"
     $guide = Join-Path $program 'UserGuide.md'
     if ((Get-EquityFlowChecksum $guide) -ne (Get-EquityFlowChecksum $next.Guide)) { throw 'Unexpected fixture guide.' }
     Remove-Item -LiteralPath $guide
