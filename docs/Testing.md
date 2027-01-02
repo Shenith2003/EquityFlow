@@ -2,7 +2,7 @@
 
 ## Verified locally
 
-Version 1.4.0 was built on Windows 11 x64, OS build 26300, .NET SDK 10.0.200, Release configuration. The solution built without warnings or errors. The final xUnit run passed 152 tests with 0 failed and 0 skipped. It verified the actual 1.4 MSI. The private workbook check returned early in this run. Earlier opt-in migration runs are described below. The full TRX log stays local because it can contain machine paths.
+Version 1.5.0 was built on Windows 11 x64, OS build 26300, .NET SDK 10.0.200, Release configuration. The solution built without warnings or errors. The final xUnit run passed 183 tests with 0 failed and 0 skipped. It verified the actual 1.5 MSI. The private workbook check returned early in this run. Earlier opt-in migration runs are described below. The full TRX log stays local because it can contain machine paths.
 
 | Test class | Passed | Examples |
 | --- | ---: | --- |
@@ -14,6 +14,9 @@ Version 1.4.0 was built on Windows 11 x64, OS build 26300, .NET SDK 10.0.200, Re
 | ExchangeOutputTests | 4 | Excel schema, prevention of overwrites, CSV and PDF readback |
 | StorageTests | 8 | SQLite persistence, PIN, backup, restore, rollback, location and audit |
 | StorageAssistantTests | 11 | Provider restrictions, parsing and local answers |
+| LocalMarketFeedTests | 21 | CSV, TSV, JSON, file locking, replacement, validation and exact decimals |
+| LivePriceWindowTests | 5 | Ticker matching, rejection of stale quotes, saved history, historical cutoff and valuation |
+| MarketFeedSettingsTests | 5 | Windows protection, URL binding, old configuration, interval limits and disconnect |
 | ProviderRoundTripTests | 9 | Synthetic HTTP clients, retry delays, local market snapshots and model discovery |
 | MappingTests | 5 | Reviewed mappings, price separation, repeat imports and numeric delimiters |
 | MoneyFlowTests | 10 | Paired statements, validation and prevention of cycles |
@@ -32,7 +35,9 @@ The Release desktop build and the published self-contained Windows executable we
 
 The smoke runs also exercised F11 and Escape, restoration from maximized windows, all 15 report and calculator choices, a paginated Sinhala PDF, custom price imports and record management. They rendered a welcome screen and cloud views using synthetic data. Under a simulated network failure, **Keep open** preserved the pending change. The automatic retry confirmed it without a duplicate. A second offline edit exercised **Back up & close**. Both smoke runs checked the Google passkey guide, Windows Hello opt-in and the app PIN fallback. A hidden window was denied verification. Neither run used a live account or requested a biometric prompt.
 
-WiX produced the unsigned x64 MSI. Administrative extraction passed. The embedded application, license notices and user guide matched the source payload by SHA-256. An [isolated installation](InstallerTesting.md) used the actual 1.3.0 and 1.4.0 executable payloads under distinct test product codes. Custom installation, unattended upgrade without repeating the location, shortcut registration, repair and uninstall passed. A synthetic data marker survived all steps. No production user installation was changed.
+A five-second refresh test replaced a synthetic local price export and checked the recalculated portfolio value using decimal arithmetic. The session quotes stayed out of persisted history. An invalid export retained the previous quote, a corrected file recovered, and a late response after disconnect could not change the book. The real exchange was not queried.
+
+WiX produced the unsigned x64 MSI. Administrative extraction passed. The embedded application, license notices and user guide matched the source payload by SHA-256. An [isolated installation](InstallerTesting.md) used the actual 1.4.0 and 1.5.0 executable payloads under distinct test product codes. Custom installation, unattended upgrade without repeating the location, shortcut registration, repair and uninstall passed. A synthetic data marker survived all steps. The isolated lifecycle test used only the separate fixture installation.
 
 The [MoneyFlow interoperability check](MoneyFlow.md) passed using compiled MoneyFlow libraries and isolated synthetic ledgers. It exercised posting, duplicate checks, paired CSV and Excel files and cycle prevention. The MoneyFlow desktop UI and personal database were outside this test.
 
@@ -41,7 +46,7 @@ The [MoneyFlow interoperability check](MoneyFlow.md) passed using compiled Money
 ```powershell
 rtk dotnet build EquityFlow.slnx -c Release
 $env:EQUITYFLOW_MSI_TEST = (Resolve-Path 'artifacts/EquityFlow-Setup-x64.msi').Path
-$env:EQUITYFLOW_MSI_VERSION = '1.4.0'
+$env:EQUITYFLOW_MSI_VERSION = '1.5.0'
 rtk dotnet test tests/Tests.csproj -c Release --logger "trx;LogFileName=windows.trx"
 rtk proxy artifacts/win-x64/EquityFlow.exe --smoke
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File tools/VerifyPackage.ps1
@@ -51,7 +56,7 @@ When the workbook variable is absent, the corresponding opt-in test returns imme
 
 ## Outstanding acceptance work
 
-- Windows Hello vault tests use simulated verification decisions and real Windows profile protection. Check live verification with your own enrolled face, fingerprint or Windows PIN. Test cancellation and the app PIN or Drive passphrase fallback before relying on quick unlock. Google controls passkey availability in the browser. No live passkey prompt was exercised for this release.
+- Windows Hello vault tests use simulated verification decisions and real Windows profile protection. Check live verification with your own enrolled face, fingerprint or Windows PIN. Test cancellation and the app PIN or Drive passphrase fallback before relying on quick unlock. Google controls passkey availability in the browser. Automated testing does not exercise a live passkey prompt.
 - Windows 10, other screen scaling settings, screen readers, long-term memory use and high-volume histories need validation. The application is unsigned. No independent security or accounting certification has been performed. The installer test does not exercise every interactive wizard choice or upgrading a production user through a live update prompt.
 - [Live sign-in checks](GoogleSetup.md#verification-limits) cover an authorized account on one PC. Other users, managed accounts, full storage and cross-device restoration still need independent testing. Do not rely on the first cloud transfer as your only recovery copy.
 - There is no bundled live CSE entitlement, announcement stream or corporate calendar. Market, fundamental and corporate data must come from the user or an authorized feed. No live feed, AI provider, Tesseract or scanned-document workflow was tested end to end. Platform notification delivery depends on Windows settings. No monitoring runs after exit.
