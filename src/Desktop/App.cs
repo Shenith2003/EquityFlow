@@ -10,6 +10,7 @@ public sealed class App : Application
     [STAThread]
     public static int Main(string[] args)
     {
+        if (args is ["--check-google-client"]) return GoogleDrive.HasBuiltInClient ? 0 : 3;
         if(args.FirstOrDefault()=="--apply-update")return WindowsUpdate.Run(args);
         CultureInfo.CurrentCulture=CultureInfo.InvariantCulture;
         using var mutex=new Mutex(true,args.Contains("--smoke")?"Local\\EquityFlow.Smoke":"Local\\EquityFlow.Desktop",out bool owns);

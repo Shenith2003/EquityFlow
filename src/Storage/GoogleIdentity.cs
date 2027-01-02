@@ -16,7 +16,11 @@ public sealed class GoogleDriveException(string message) : CloudException(messag
 public sealed partial class GoogleDrive : ICloudRemote, IDisposable
 {
     static readonly GoogleIdentity Desktop = new(Path.Combine(
-        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"EquityFlow","Google"));
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"EquityFlow","Google"),
+        builtIn: GoogleIdentity.BundledClient());
+    public static bool HasBuiltInClient => Desktop.HasBuiltInClient;
+    public static bool UsesBuiltInClient => Desktop.UsesBuiltInClient;
+    public static void UseBuiltInClient() => Desktop.UseBuiltInClient();
     public static bool Configured => Desktop.Configured;
     public static bool HasSession => Desktop.HasSession;
     public static void ForgetOnDevice()=>Desktop.ForgetOnDevice();
@@ -67,7 +71,7 @@ public sealed partial class GoogleDrive : ICloudRemote, IDisposable
             { Content = new FormUrlEncodedContent(form) };
         using var tokens = await SendAsync(exchange,timeout.Token).ConfigureAwait(false);
         if (!tokens.IsSuccessStatusCode)
-            throw new GoogleDriveException("Google access expired or was denied. Check the desktop client and sign in again.");
+            throw new GoogleDriveException("Google access expired or was denied. Choose a new sign-in and select the same account.");
         var result = await ParseJsonAsync(tokens,timeout.Token).ConfigureAwait(false);
         string token = result.GetProperty("access_token").GetString() ?? "";
         int seconds = result.GetProperty("expires_in").GetInt32();
@@ -153,6 +157,7 @@ internal sealed class GoogleIdentity
     }
 
     readonly string folder;
+    readonly Client? builtIn;
     readonly Func<HttpMessageHandler> handler;
     readonly Action<Uri> browser;
     readonly Lock vault = new();
@@ -160,13 +165,49 @@ internal sealed class GoogleIdentity
     const string ClientName = "desktop-v1.dpapi";
     const string SessionName = "session-v1.dpapi";
 
-    internal GoogleIdentity(string folder, Func<HttpMessageHandler>? handler=null, Action<Uri>? browser=null)
+    internal GoogleIdentity(string folder, Func<HttpMessageHandler>? handler=null, Action<Uri>? browser=null,
+        Client? builtIn=null)
     {
         this.folder = folder;
+        this.builtIn = builtIn;
         this.handler = handler ?? (() => new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false });
         this.browser = browser ?? (uri => Process.Start(new ProcessStartInfo(uri.AbsoluteUri){ UseShellExecute=true })?.Dispose());
     }
-    internal bool Configured => File.Exists(Path.Combine(folder,ClientName));
+    // An installed-app identity is public. The resource contains just the two desktop
+    // protocol fields. It never supplies a user session, scopes, endpoints or account.
+    internal static Client? BundledClient()
+    {
+        using var resource = typeof(GoogleIdentity).Assembly.GetManifestResourceStream("EquityFlow.GoogleDesktop");
+        return resource == null ? null : ParseBuiltIn(resource);
+    }
+    static bool ValidId(string id) =>
+        Regex.IsMatch(id,@"\A[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com\z");
+    internal static Client? ParseBuiltIn(Stream resource)
+    {
+        if(resource.Length is 0 or > 2048)return null;
+        using var reader=new StreamReader(resource,Encoding.UTF8,leaveOpen:true);
+        var id=reader.ReadLine();
+        var value=reader.ReadLine();
+        if(id==null || !ValidId(id) || value==null ||
+            !Regex.IsMatch(value,@"\A[a-zA-Z0-9_-]{8,200}\z") || reader.ReadLine()!=null)return null;
+        return new Client(id,value);
+    }
+    internal bool HasBuiltInClient => builtIn != null;
+    bool HasOverride => File.Exists(Path.Combine(folder,ClientName));
+    internal bool UsesBuiltInClient => HasBuiltInClient && !HasOverride;
+    internal bool Configured => HasOverride || HasBuiltInClient;
+    // An explicitly imported project must win, including when an old vault is
+    // unreadable. Never silently send a user to an empty book in another project.
+    Client SelectedClient() => UsesBuiltInClient ? builtIn! : Read<Client>(ClientName);
+    internal void UseBuiltInClient()
+    {
+        lock(vault)
+        {
+            if(!HasBuiltInClient)throw new GoogleDriveException("This build has no default Google client.");
+            if(HasSession)throw new GoogleDriveException("Sign out before changing the Google client.");
+            if(HasOverride)File.Delete(Path.Combine(folder,ClientName));
+        }
+    }
     internal bool HasSession => Configured && File.Exists(Path.Combine(folder,SessionName));
     internal void ForgetOnDevice()
     {
@@ -230,7 +271,7 @@ internal sealed class GoogleIdentity
             var installed = json.RootElement.GetProperty("installed");
             string id = installed.GetProperty("client_id").GetString() ?? "";
             string secret = installed.TryGetProperty("client_secret", out var s) ? s.GetString() ?? "" : "";
-            if (!Regex.IsMatch(id,@"\A[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com\z") ||
+            if (!ValidId(id) ||
                 secret.Length > 1024 || secret.Any(char.IsControl) ||
                 !installed.GetProperty("redirect_uris").EnumerateArray().Any(r =>
                     Uri.TryCreate(r.GetString(), UriKind.Absolute, out var uri) && uri.IsLoopback && uri.Scheme == "http"))
@@ -238,7 +279,7 @@ internal sealed class GoogleIdentity
             // Endpoint URLs from a downloaded file are deliberately never used.
             lock (vault)
             {
-                if (HasSession && Read<Client>(ClientName).Id != id)
+                if (HasSession && SelectedClient().Id != id)
                     throw new GoogleDriveException("Sign out before changing the desktop client. Use the same EquityFlow project on every PC.");
                 Write(ClientName,new Client(id,secret));
             }
@@ -255,7 +296,7 @@ internal sealed class GoogleIdentity
         await signIn.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var client = Read<Client>(ClientName);
+            var client = SelectedClient();
             Grant? previous = switchAccount || !HasSession ? null : Read<Grant>(SessionName);
             if (previous != null && previous.Client != client.Id)
                 throw new GoogleDriveException("This session belongs to a different desktop client. Sign in again.");
@@ -281,7 +322,7 @@ internal sealed class GoogleIdentity
     {
         lock (vault)
         {
-            if (Read<Client>(ClientName) != client || before != null && (!HasSession || Read<Grant>(SessionName) != before))
+            if (SelectedClient() != client || before != null && (!HasSession || Read<Grant>(SessionName) != before))
                 throw new GoogleDriveException("Google account changed. Reconnect to continue.");
             if (after != before) Write(SessionName,after);
         }

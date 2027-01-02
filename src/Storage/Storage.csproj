@@ -10,5 +10,7 @@
     <PackageReference Include="SQLite3MC.PCLRaw.bundle" Version="2.8.0" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.16" />
     <EmbeddedResource Include="Migrations/*.sql" />
+    <EmbeddedResource Include="$(EquityFlowPublicClientFile)" Condition="'$(EquityFlowPublicClientFile)' != ''"
+                      LogicalName="EquityFlow.GoogleDesktop" Link="GoogleDesktop.oauth" />
   </ItemGroup>
 </Project>

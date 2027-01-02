@@ -11,13 +11,19 @@ rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File tools/VerifyPackag
 
 The first command publishes the standalone executable, generates notices and packages the MSI. The second uses Windows Installer administrative extraction in an isolated directory. SHA-256 checks compare the executable, third-party notices and guide with their source files. This step does not register or launch the production app. Do not distribute output from a failed build. Check the exit status and `artifacts/SHA256SUMS.txt`.
 
+## Direct Google sign-in for a public distribution
+
+By default a source build allows a user to import a custom client. For a distribution build, create a separate **Desktop app** identity for public use in the correct production project. Follow the [Google sign-in guide](GoogleSetup.md). Keep its original download outside the repository and name the file `EquityFlow-Public-Windows.json`. Pass its full path as the `-PublicDesktopClientJson` argument to `tools/Publish.ps1`. Never supply a personal client, service account, web credential, user token or passphrase.
+
+The packaging script takes only the public desktop ID and desktop protocol value, verifies the resulting executable's client mode, and removes its temporary input. These two fields can be recovered from the distributed executable. [Google treats desktop apps as public clients](https://developers.google.com/identity/protocols/oauth2/native-app). The app uses PKCE, browser consent and a separate per-user token vault. Keep all client configuration out of Git and protect the distribution account. Before releasing, check that `EquityFlow.exe --check-google-client` exits with 0 for the official build or 3 for a manual build. This probe requires no account and reads no book.
+
 ## Isolated lifecycle test
 
 ```powershell
-rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File tools/TestInstallerLifecycle.ps1 -PreviousPayload artifacts/wizard/baseline-1.1
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File tools/TestInstallerLifecycle.ps1 -PreviousPayload artifacts/wizard/baseline-1.2.0
 ```
 
-This command installs, upgrades, repairs and uninstalls a temporary per-user product. Supply a directory with the original 1.1.0 executable and notices as the previous payload, and publish 1.2.0 to the usual output directory first. Omitting the previous directory reuses the current executable in both fixtures and tests only installer behavior. The script reads the production WiX recipe, then generates a new upgrade family, component GUID, product codes, registry key, program folder and Start menu shortcut. Windows Installer verifies the compiled package identity before installation.
+This command installs, upgrades, repairs and uninstalls a temporary per-user product. Supply a directory with the previous release executable and notices, and publish the new release to the usual output directory first. The test checks the actual versions of both executables. Omitting the previous directory reuses the current executable in both fixtures and tests only installer behavior. The script reads the production WiX recipe, then generates a new upgrade family, component GUID, product codes, registry key, program folder and Start menu shortcut. Windows Installer verifies the compiled package identity before installation.
 
 The script checks registration, shortcut target and the three installed file hashes. It creates a synthetic data marker in the fixture's own LocalAppData folder, verifies its contents after upgrade and uninstall, then removes only that marker and its empty test directory. No personal database is opened. The installed fixture executable is never launched because doing so could open the default user profile. Test UI behavior separately using `rtk proxy artifacts/win-x64/EquityFlow.exe --smoke`.
 

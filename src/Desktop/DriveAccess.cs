@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using System.Security.Cryptography;
+using System.Windows.Documents;
 using Microsoft.Win32;
 
 namespace EquityFlow;
@@ -41,16 +43,54 @@ internal static class DriveAccess
         return result;
     }
 
-    internal static void Configure()
+    static void Configure()
     {
         var path=OpenFile("EquityFlow • Google OAuth Desktop|*.json");
         if(path!=null)GoogleDrive.Configure(path);
     }
 
+    internal static TextBlock PolicyLinks()
+    {
+        static Hyperlink Link(string title,string page)
+        {
+            var url="https://shenith2003.github.io/EquityFlow/"+page;
+            var link=new Hyperlink(new Run(title)){Foreground=B("Accent"),ToolTip=url};
+            link.Click+=(_,_)=>Guard(()=>Process.Start(new ProcessStartInfo(url){UseShellExecute=true})?.Dispose());
+            return link;
+        }
+        var links=Txt("",13,"Soft");
+        links.Inlines.Add(Link(T("Privacy Policy","පෞද්ගලිකත්ව ප්‍රතිපත්තිය"),"privacy.html"));
+        links.Inlines.Add(new Run("    •    "));
+        links.Inlines.Add(Link(T("Terms of Service","සේවා කොන්දේසි"),"terms.html"));
+        return links;
+    }
+
+    internal static FrameworkElement ClientOptions(Action refresh,bool preview=false)
+    {
+        var import=Btn(T("Configure Google…","Google සකසන්න…"),()=>{Configure();refresh();});
+        if(!(preview?GoogleDrive.HasBuiltInClient:GoogleDrive.Configured))return Bar(import);
+        var actions=Bar(import);
+        bool bundled=preview?GoogleDrive.HasBuiltInClient:GoogleDrive.UsesBuiltInClient;
+        if(!bundled&&GoogleDrive.HasBuiltInClient)
+            actions.Children.Add(Btn(T("Use EquityFlow defaults","EquityFlow පෙරනිමි සැකසුම්"),()=>{
+                if(!Yes(T("Remove the custom client setting from this PC? To open a book created with a different project, you will need its original client again.",
+                    "මේ පරිගණකයෙන් ඔබ යෙදූ සැකසුම් ඉවත් කරන්නද? වෙනත් ව්‍යාපෘතියක කළඹක් විවෘත කිරීමට එහි මුල් සැකසුම් නැවත අවශ්‍යයි.")))return;
+                GoogleDrive.UseBuiltInClient();refresh();
+            }));
+        return new Expander{
+            Header=T("Advanced Google settings","උසස් Google සැකසුම්"),Foreground=B("Ink"),
+            Content=Col(Txt(bundled?T("Only import a desktop client if your book uses another Google Cloud project.",
+                "වෙනත් Google Cloud ව්‍යාපෘතියක කළඹක් විවෘත කිරීමට පමණක් එහි සැකසුම් ගොනුව තෝරන්න."):
+                T("A custom desktop client is active. To find an existing book, use its original project.",
+                "ඔබ යෙදූ සැකසුම් සක්‍රියයි. පෙර කළඹක් විවෘත කිරීමට මුල් ව්‍යාපෘතියම භාවිත කරන්න."),13,"Soft").Gap(top:8,bottom:8),actions)
+        };
+    }
+
     internal static GoogleDrive Connect(Window? owner,bool switchAccount=false)
     {
         if(!GoogleDrive.Configured)Configure();
-        if(!GoogleDrive.Configured)throw new CloudException("Set up a dedicated Google Desktop client first.");
+        if(!GoogleDrive.Configured)throw new CloudException(T("Configure a Google desktop client for this build first.",
+            "මෙම අනුවාදය සඳහා පළමුව Google Desktop සැකසුම් ගොනුව තෝරන්න."));
         return Work(owner,T("Signing in with Google…","Google ගිණුමට පිවිසෙමින්…"),ct=>GoogleDrive.SignInAsync(switchAccount,ct));
     }
 
@@ -82,7 +122,7 @@ internal static class DriveAccess
         do{
             again=false;
             Store? selected=null;GoogleDrive? active=null;
-            var f=new Form(null,T("Welcome to EquityFlow","EquityFlow වෙත සාදරයෙන් පිළිගනිමු"),628,636);
+            var f=new Form(null,T("Welcome to EquityFlow","EquityFlow වෙත සාදරයෙන් පිළිගනිමු"),628,685);
             f.Icon=new System.Windows.Media.Imaging.BitmapImage(new Uri("pack://application:,,,/Assets/EquityFlow.ico"));
             f.Add(Card(Col(Row(new Image{Source=f.Icon,Width=40,Height=40},Txt("EquityFlow",22,"Ink",true).Gap(12)),
                 Txt(T("Your portfolio on Google Drive","ඔබේ ආයෝජන කළඹ Google Drive තුළ"),18,"Ink",true).Gap(top:16,bottom:8),
@@ -110,20 +150,24 @@ internal static class DriveAccess
             }
             bool switching=preview==null&&Mode=="Switch";
             bool signedIn=preview==null&&GoogleDrive.HasSession;
+            bool configured=preview==null?GoogleDrive.Configured:GoogleDrive.HasBuiltInClient;
             var primary=Btn(switching?T("Select Google account","Google ගිණුම තෝරන්න"):signedIn?T("Continue with Google","Google සමඟ ඉදිරියට"):T("Sign in with Google","Google සමඟ පිවිසෙන්න"),()=>Open(switching),true);
             primary.IsDefault=true;
-            f.Add(Bar(primary,Btn(T("Use another account","වෙනත් ගිණුමක්"),()=>Open(true))).Gap(bottom:9));
-            f.Note(preview==null&&GoogleDrive.Configured?T("EquityFlow desktop client configured.","Google සැකසුම සූදානම්.") :
-                T("First time? Import the OAuth Desktop JSON for your EquityFlow project. See Google setup in the user guide.",
-                "පළමුව EquityFlow සඳහා Google OAuth Desktop JSON ගොනුව තෝරන්න. පරිශීලක මාර්ගෝපදේශයේ උපදෙස් බලන්න."));
-            var options=Bar(Btn(T("Configure Google…","Google සකසන්න…"),()=>{Configure();again=true;f.Close();}),
-                Btn(UI.Sinhala?"English":"සිංහල",()=>{UI.Sinhala=Sinhala=!UI.Sinhala;again=true;f.Close();}));
+            var options=Bar(primary);
+            if(signedIn&&!switching)options.Children.Add(Btn(T("Use another account","වෙනත් ගිණුමක්"),()=>Open(true)));
+            options.Children.Add(Btn(UI.Sinhala?"English":"සිංහල",()=>{UI.Sinhala=Sinhala=!UI.Sinhala;again=true;f.Close();}));
             if(signedIn)options.Children.Add(Btn(T("Forget login","පිවිසුම ඉවත් කරන්න"),()=>{
                 if(!Yes(T("Forget this PC's saved Google login? To revoke access as well, remove EquityFlow in Google Account connections.",
                     "මේ පරිගණකයේ Google පිවිසුම ඉවත් කරන්නද? Google ගිණුමේ අවසර වෙනම ඉවත් කළ හැකියි.")))return;
                 GoogleDrive.ForgetOnDevice();again=true;f.Close();
             }));
-            f.Add(options.Gap(bottom:12));
+            if(!configured)f.Note(T("This build requires the Google OAuth desktop JSON for your EquityFlow project. Choose Configure Google to import it.",
+                "මෙම අනුවාදයට ඔබේ EquityFlow ව්‍යාපෘතියේ Google OAuth Desktop JSON ගොනුව අවශ්‍යයි. එය තේරීමට Google සකසන්න යොදාගන්න."));
+            else if(!signedIn||switching)f.Note(T("Choose your Google account in your browser. EquityFlow uses your email to identify the account and accesses only its own files in Drive.",
+                "බ්‍රවුසරයෙන් ඔබේ Google ගිණුම තෝරන්න. ගිණුම හඳුනාගැනීමට ඊමේල් ලිපිනය භාවිත කරන අතර Drive හි EquityFlow ගොනුවලට පමණක් පිවිසෙයි."));
+            f.Add(options.Gap(bottom:4));
+            f.Add(PolicyLinks().Gap(bottom:15));
+            f.Add(ClientOptions(()=>{again=true;f.Close();},preview!=null).Gap(bottom:16));
             f.Note(T("Offline mode keeps a separate encrypted database on this PC. Existing users can open it and migrate from Settings.",
                 "අන්තර්ජාලය නැතිව භාවිතයට වෙනම සංකේතනය කළ දත්ත ගබඩාවක් මෙම පරිගණකයේ තබයි. සැකසුම් හරහා එය Drive වෙත ගෙන යා හැකියි."));
             f.Add(Btn(preview==null&&Store.HasLocalProfile?T("Open existing local book","දේශීය කළඹ විවෘත කරන්න"):T("Use local mode on this PC","මෙම පරිගණකයේ දේශීයව භාවිත කරන්න"),()=>{

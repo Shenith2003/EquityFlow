@@ -35,16 +35,23 @@ public sealed class GoogleDriveTests
         public string Redirect="";
         public Task? Callback;
         public Func<HttpRequestMessage,Task<HttpResponseMessage>> Drive = _=>throw new InvalidOperationException("Unexpected HTTP request.");
-        public Fixture()
+        public Fixture(bool builtIn=false)
         {
-            Auth=new(Root.FullName,()=>new Handler(Request),OpenBrowser);
+            Auth=Identity(builtIn);
+            if(!builtIn)Import(Client);
+        }
+        public GoogleIdentity Identity(bool bundled) =>
+            new(Root.FullName,()=>new Handler(Request),OpenBrowser,
+                bundled?new GoogleIdentity.Client(Client,"synthetic-desktop-value"):null);
+        public void Import(string id)
+        {
             var file=Path.Combine(Root.FullName,"test.json");
             File.WriteAllText(file,JsonSerializer.Serialize(new {installed=new{
-                client_id=Client,client_secret="synthetic-desktop-value",redirect_uris=new[]{"http://localhost"},
+                client_id=id,client_secret="synthetic-desktop-value",redirect_uris=new[]{"http://localhost"},
                 auth_uri="https://invalid.example",token_uri="https://invalid.example"
             }}));
-            Auth.Configure(file);
-            File.Delete(file);
+            try { Auth.Configure(file); }
+            finally { File.Delete(file); }
         }
         public void Dispose()=>Root.Delete(true);
 
@@ -105,6 +112,7 @@ public sealed class GoogleDriveTests
                     return Json(new{});
                 }
                 Assert.Equal("/token",uri.AbsolutePath);
+                Assert.Equal(Client,form["client_id"]);
                 Assert.Equal("synthetic-desktop-value",form["client_secret"]);
                 if(form["grant_type"]=="authorization_code")
                 {
@@ -126,6 +134,74 @@ public sealed class GoogleDriveTests
             Assert.Equal("www.googleapis.com",uri.Host);
             return await Drive(req);
         }
+    }
+
+    [Fact]
+    public async Task FreshInstallSignsInAndRefreshesWithoutImportingAnyClientFile()
+    {
+        using var f=new Fixture(builtIn:true);
+        Assert.True(f.Auth.Configured && f.Auth.UsesBuiltInClient);
+        Assert.Empty(f.Root.GetFiles());
+        using var first=await f.Open();
+        Assert.Equal("session-v1.dpapi",Assert.Single(f.Root.GetFiles()).Name);
+        Assert.Throws<GoogleDriveException>(()=>f.Import("12345-other.apps.googleusercontent.com"));
+        var restarted=f.Identity(true);
+        using var next=await restarted.ConnectAsync(false,default);
+        Assert.Equal(first.AccountId,next.AccountId);
+        Assert.Equal(1,f.BrowserVisits);
+        Assert.Equal(1,f.Refreshes);
+        await next.SignOutAsync(default);
+        Assert.Empty(f.Root.GetFiles());
+        Assert.True(restarted.Configured);
+        Assert.False(restarted.HasSession);
+    }
+
+    [Fact]
+    public async Task UpgradeKeepsTheImportedClientAndDoesNotResetSignedInUsers()
+    {
+        using var f=new Fixture();
+        using var first=await f.Open();
+        var upgraded=new GoogleIdentity(f.Root.FullName,builtIn:
+            new GoogleIdentity.Client("56789-different.apps.googleusercontent.com","synthetic"));
+        Assert.True(upgraded.HasBuiltInClient && upgraded.HasSession && !upgraded.UsesBuiltInClient);
+        Assert.Throws<GoogleDriveException>(()=>upgraded.UseBuiltInClient());
+        await first.SignOutAsync(default);
+        upgraded.UseBuiltInClient();
+        Assert.True(upgraded.UsesBuiltInClient);
+        Assert.False(upgraded.HasSession);
+        Assert.Empty(f.Root.GetFiles());
+        Assert.False(f.Auth.Configured);
+        Assert.Throws<GoogleDriveException>(()=>f.Auth.UseBuiltInClient());
+    }
+
+    [Fact]
+    public async Task UnreadableOverrideAndMismatchedGrantsCannotFallBackToThePublicProject()
+    {
+        using var f=new Fixture(builtIn:true);
+        using var api=await f.Open();
+        var different=new GoogleIdentity(f.Root.FullName,builtIn:
+            new GoogleIdentity.Client("56789-other.apps.googleusercontent.com","synthetic"));
+        await Assert.ThrowsAsync<GoogleDriveException>(()=>different.ConnectAsync(false,default));
+        File.WriteAllText(Path.Combine(f.Root.FullName,"desktop-v1.dpapi"),"broken");
+        Assert.False(f.Auth.UsesBuiltInClient);
+        await Assert.ThrowsAsync<GoogleDriveException>(()=>f.Open());
+        Assert.Equal(1,f.BrowserVisits);
+        Assert.Equal(0,f.Refreshes);
+    }
+
+    [Fact]
+    public void DesktopResourceAcceptsOnlyAnInstalledAppIdentifierAndOneValue()
+    {
+        static GoogleIdentity.Client? ParseClient(string s) =>
+            GoogleIdentity.ParseBuiltIn(new MemoryStream(Encoding.UTF8.GetBytes(s)));
+        string demo=Fixture.Client+"\nsynthetic-desktop-value";
+        var client=ParseClient(demo);
+        Assert.NotNull(client);
+        Assert.Equal(Fixture.Client,client.Id);
+        Assert.DoesNotContain("synthetic",client.ToString());
+        foreach(string invalid in new[]{"",Fixture.Client,Fixture.Client+"\n ","bad\nvalue",demo+"\nother",demo+"\u0000",
+            "{\"web\":{}}",new string('x',2049)})
+            Assert.Null(ParseClient(invalid));
     }
 
     [Fact]

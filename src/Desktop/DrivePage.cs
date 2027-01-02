@@ -85,8 +85,8 @@ public partial class Shell
             body.Children.Add(Txt(L("Local mode   •   This book stays on this PC. Connecting opens a separate Drive book. Migration needs your approval.",
                 "දේශීය ගබඩාව   •   දත්ත මේ පරිගණකයේ පවතී. Drive වෙත මාරු කිරීමට ඔබේ අනුමැතිය අවශ්‍යයි."),13,"Soft").Gap(bottom:12));
             body.Children.Add(Bar(Btn(L("Connect Google Drive","Google Drive සම්බන්ධ කරන්න"),()=>Reopen("Drive"),true),
-                Btn(L("Migrate this book…","මෙම කළඹ ගෙන යන්න…"),MigrateBook),
-                Btn(L("Configure Google…","Google සකසන්න…"),DriveAccess.Configure)));
+                Btn(L("Migrate this book…","මෙම කළඹ ගෙන යන්න…"),MigrateBook)));
+            body.Children.Add(DriveAccess.ClientOptions(()=>Render()).Gap(top:6,bottom:6));
         }
         else
         {
@@ -103,6 +103,7 @@ public partial class Shell
             body.Children.Add(Txt(L("Every change is checked against Drive. Local mode opens a separate book. It does not download a copy.",
                 "සෑම වෙනසක්ම Drive සමඟ සසඳයි. දේශීය ගබඩාව විවෘත කිරීමෙන් Drive දත්ත බාගන්නේ නැහැ."),12,"Soft"));
         }
+        body.Children.Add(DriveAccess.PolicyLinks().Gap(top:8));
         return Card(body);
     }
 

@@ -1,10 +1,10 @@
 # Using EquityFlow
 
-**Windows x64 · 1.2.0** &nbsp; [Google setup and recovery](https://github.com/Shenith2003/EquityFlow/blob/main/docs/GoogleSetup.md) · [Installation](https://github.com/Shenith2003/EquityFlow/blob/main/docs/Installation.md)
+**Windows x64 · 1.3.0** &nbsp; [Google sign-in and recovery](https://github.com/Shenith2003/EquityFlow/blob/main/docs/GoogleSetup.md) · [Installation](https://github.com/Shenith2003/EquityFlow/blob/main/docs/Installation.md)
 
 ## සිංහලෙන් ආරම්භ කරමු
 
-නව පරිගණකයක පළමු තිරයෙන් Google Drive හෝ දේශීය ගබඩාව තෝරන්න. දැනට අන්තර්ජාලය නැතිව වැඩ කිරීමට **Use local mode on this PC** තෝරන්න. පසුව **Settings → Cloud & account → Migrate this book** මගින් දත්ත රැගෙන යා හැකියි. Drive භාවිතයට Google OAuth සැකසුම හා වෙනම මුරවැකියක් අවශ්‍යයි. මුරවැකිය නැති වුවහොත් දත්ත නැවත ලබාගත නොහැක. **Pending** පෙන්වන විට වැඩසටහන වසා නොදමා **Sync now** යොදන්න.
+GitHub එකෙන් බාගත් නිල installer එක භාවිත කළා නම් පළමු තිරයේ **Sign in with Google** තෝරා බ්‍රවුසරයෙන් ඔබේ ගිණුමට පිවිසෙන්න. Google Cloud project එකක් හෝ JSON ගොනුවක් අවශ්‍ය නැහැ. ඔබේ කළඹ සංකේතනය කිරීමට වෙනම මුරවැකියක් යොදන්න. එය නැති වුවහොත් දත්ත නැවත ලබාගත නොහැක. අන්තර්ජාලය නැතිව වැඩ කිරීමට **Use local mode on this PC** තෝරන්න. පසුව **Settings → Cloud & account → Migrate this book** මගින් දත්ත රැගෙන යා හැකියි. **Pending** පෙන්වන විට වැඩසටහන වසා නොදමා **Sync now** යොදන්න.
 
 **F11** මගින් පූර්ණ තිරය ලබාගන්න. පෙර ප්‍රමාණයට යාමට **Esc** හෝ **F11** ඔබන්න. වාර්තා සෙවීමට, වෙනස් කිරීමට හෝ මැකීමට **Ctrl M** භාවිත කරන්න. සියලුම කළඹ හිස් කිරීමට පෙර **Settings** තුළින් උපස්ථයක් තහවුරු කළ යුතුයි.
 
@@ -19,9 +19,9 @@
 
 **Local mode** uses a separate encrypted book on this Windows account. It supports offline work, encrypted backups and manual prices. Existing local books remain in place. **Cloud mode** is offered first for new users. Each change requires confirmation from your own Drive. The live database is in memory. Keep the window open if a change is pending. Reconnect, check quota and choose **Sync now**. Review any conflicting versions before choosing which complete book to keep.
 
-1. Create a dedicated EquityFlow project at [Google Cloud Console](https://console.cloud.google.com/projectcreate) without paid billing. Enable Google Drive API. Set up Google Auth Platform branding, choose the appropriate audience and register the test user's email while testing.
-2. Under Data Access include only openid, email and `https://www.googleapis.com/auth/drive.appdata`. Create an OAuth **Desktop app** client and download its JSON. Keep it private and use the same project and client on each PC.
-3. Choose **Configure Google** in the welcome window. Select the desktop JSON and sign in through the system browser. Confirm the email address and use an independent passphrase of at least 12 characters. Keep a recovery copy of the passphrase. There is no reset service.
+1. In the official 1.3.0 or newer Windows release, choose **Sign in with Google**. No Google Cloud setup or JSON file is needed. Existing local users can open **Settings → Cloud & account** and choose **Connect Google Drive** for a separate book or **Migrate this book** for their existing data.
+2. Choose your own account in the browser. Review the email and private Drive app data permissions, then return to EquityFlow. Updates retain your existing client. If you previously used a different project, import its original desktop client under **Advanced Google settings** before opening that book on another PC.
+3. Confirm the email address and use an independent passphrase of at least 12 characters. Keep a recovery copy of the passphrase. There is no reset service.
 4. For a new user, create an empty book. To move existing data, open the original local book first and choose **Settings → Cloud & account → Migrate this book**. Review the account, dates, balances and checksum before authorizing upload. An existing Drive book cannot be replaced through migration. The original local book remains independent.
 5. **Backup & restore → Review versions** lists the current Drive book and up to 12 prior versions. Export a selected encrypted archive to a new `.efcloud` file or preview a restore. Use the same account and passphrase to open the book on another PC. Local PINs, API keys and linked documents stay on the original device.
 
