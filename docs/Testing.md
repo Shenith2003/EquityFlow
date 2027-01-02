@@ -2,7 +2,7 @@
 
 ## Verified locally
 
-Version 1.2.0 was built on Windows 11 x64, OS build 26300, .NET SDK 10.0.200, Release configuration. The solution built without warnings or errors. The final xUnit run passed 133 tests with 0 failed and 0 skipped. It verified the actual 1.2 MSI. The private workbook check returned early in this run. Earlier opt-in migration runs are described below. The full TRX log stays local because it can contain machine paths.
+Version 1.3.0 was built on Windows 11 x64, OS build 26300, .NET SDK 10.0.200, Release configuration. The solution built without warnings or errors. The final xUnit run passed 137 tests with 0 failed and 0 skipped. It verified the actual 1.3 MSI. The private workbook check returned early in this run. Earlier opt-in migration runs are described below. The full TRX log stays local because it can contain machine paths.
 
 | Test class | Passed | Examples |
 | --- | ---: | --- |
@@ -19,7 +19,7 @@ Version 1.2.0 was built on Windows 11 x64, OS build 26300, .NET SDK 10.0.200, Re
 | MoneyFlowTests | 10 | Paired statements, validation and prevention of cycles |
 | ResetTests | 8 | Backup requirements, PIN, reset failure paths, reopen and restore |
 | RecordDeletionTests | 6 | Dependency protection, stale previews and recalculation |
-| GoogleDriveTests | 9 | Local callback, simulated OAuth, refresh, revocation, identity, quota and file APIs |
+| GoogleDriveTests | 13 | Clean sign-in, custom client upgrades, damaged settings, callback, refresh, revocation, identity, quota and file APIs |
 | CloudSessionTests | 6 | Account binding, encryption, conflicting writers, interrupted uploads and retention |
 | MemoryBookTests | 2 | Migration readback, transfer retries, backup protection and journal precision |
 | ReleaseTests | 5 | Version, origin, digest, download failure and MSI property checks |
@@ -30,7 +30,7 @@ The Release desktop build and the published self-contained Windows executable we
 
 The smoke runs also exercised F11 and Escape, restoration from maximized windows, all 15 report and calculator choices, a paginated Sinhala PDF, custom price imports and record management. They rendered a welcome screen and cloud views using synthetic data. A simulated network failure kept an unconfirmed change pending until retry. No live Google account was used.
 
-WiX produced the unsigned x64 MSI. Administrative extraction passed. The embedded application, license notices and user guide matched the source payload by SHA-256. An [isolated installation](InstallerTesting.md) used the actual 1.1.0 and 1.2.0 executable payloads under distinct test product codes. Custom installation, unattended upgrade without repeating the location, shortcut registration, repair and uninstall passed. A synthetic data marker survived all steps. No production user installation was changed.
+WiX produced the unsigned x64 MSI. Administrative extraction passed. The embedded application, license notices and user guide matched the source payload by SHA-256. An [isolated installation](InstallerTesting.md) used the actual 1.2.0 and 1.3.0 executable payloads under distinct test product codes. Custom installation, unattended upgrade without repeating the location, shortcut registration, repair and uninstall passed. A synthetic data marker survived all steps. No production user installation was changed.
 
 The [MoneyFlow interoperability check](MoneyFlow.md) passed using compiled MoneyFlow libraries and isolated synthetic ledgers. It exercised posting, duplicate checks, paired CSV and Excel files and cycle prevention. The MoneyFlow desktop UI and personal database were outside this test.
 
@@ -39,7 +39,7 @@ The [MoneyFlow interoperability check](MoneyFlow.md) passed using compiled Money
 ```powershell
 rtk dotnet build EquityFlow.slnx -c Release
 $env:EQUITYFLOW_MSI_TEST = (Resolve-Path 'artifacts/EquityFlow-Setup-x64.msi').Path
-$env:EQUITYFLOW_MSI_VERSION = '1.2.0'
+$env:EQUITYFLOW_MSI_VERSION = '1.3.0'
 rtk dotnet test tests/Tests.csproj -c Release --logger "trx;LogFileName=windows.trx"
 rtk proxy artifacts/win-x64/EquityFlow.exe --smoke
 rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File tools/VerifyPackage.ps1
@@ -50,7 +50,7 @@ When the workbook variable is absent, the corresponding opt-in test returns imme
 ## Outstanding acceptance work
 
 - Windows 10, other screen scaling settings, screen readers, long-term memory use and high-volume histories need validation. The application is unsigned. No independent security or accounting certification has been performed. The installer test does not exercise every interactive wizard choice or upgrading a production user through a live update prompt.
-- Google authorization, real quota behavior and remote restoration need a dedicated OAuth client, a configured project and an authorized test account. Follow [Google setup](GoogleSetup.md). The cloud tests use simulated services. Do not rely on the first cloud transfer as your only recovery copy.
+- [Live sign-in checks](GoogleSetup.md#verification-limits) cover an authorized account on one PC. Other users, managed accounts, full storage and cross-device restoration still need independent testing. Do not rely on the first cloud transfer as your only recovery copy.
 - There is no bundled live CSE entitlement, announcement stream or corporate calendar. Market, fundamental and corporate data must come from the user or an authorized feed. No live feed, AI provider, Tesseract or scanned-document workflow was tested end to end. Platform notification delivery depends on Windows settings. No monitoring runs after exit.
 - Sinhala covers navigation, controls, validation and report headings. Some dialogs, messages and technical labels remain in English. Sinhala PDF pages are rendered as images. Use Excel or CSV for searchable values. The bundled guide includes Sinhala startup instructions.
 - The program has a single currency per book. Changing its label does not convert amounts. Historical correctness depends on actual fee, settlement and quote inputs. Intraday flows use daily performance conventions. No automatic tax filing, entitlement certification or trade execution is provided.

@@ -26,7 +26,7 @@
 ## Get started
 
 1. Download the installer from [Releases](https://github.com/Shenith2003/EquityFlow/releases). Check the SHA-256 value and select the program folder in Setup. The current Windows build is unsigned.
-2. Choose a book. **Local mode** works offline. **Google Drive** needs a dedicated [OAuth desktop client](docs/GoogleSetup.md), your Google account and your own passphrase. The installer contains no shared tokens or client credentials. Existing local books stay in place until you decide to migrate.
+2. Open EquityFlow and choose **Sign in with Google** on the welcome screen. Select your account in the browser. Official Windows releases from 1.3.0 need no Google Cloud setup or JSON file. Protect the book with your own passphrase. **Local mode** works offline. Existing books and [custom clients](docs/GoogleSetup.md) stay in place until you choose to change them.
 3. Select a portfolio and broker. Press **Ctrl I** to review Stock Overview, a broker statement or a price file. You can also start with a deposit under **Cash & funds** and record trades with **Ctrl N**.
 4. Check holdings against your broker, add dated prices and create a backup before making historical corrections.
 
@@ -57,7 +57,7 @@
 | Recovery | Password-protected portable backups | Review previous revisions or export an encrypted archive. Preserve your passphrase. |
 | Getting help | [Local recovery](docs/Storage.md) | [Migration, conflicts and recovery](docs/GoogleSetup.md) |
 
-**Cloud verification** includes automated tests with simulated Google responses and a [live check with an authorized test account](docs/GoogleSetup.md#verification-limits). EquityFlow 1.2.0 signed in, uploaded an encrypted test file and verified it in a second session on the same PC. Linked documents stay separate. No paid backend is required.
+**Cloud verification** includes automated tests with simulated Google responses and [live checks with an authorized test account](docs/GoogleSetup.md#verification-limits). The 1.3.0 public client completed browser sign-in, session refresh and Drive access with an empty sign-in profile. Linked documents stay separate. No paid backend is required.
 
 **F11** toggles full screen. **Esc** restores the previous window. **Ctrl K** searches and **Ctrl L** locks the app. Check for [updates](docs/Updates.md) under Settings. The app asks before installing.
 
@@ -67,7 +67,7 @@
 
 ## Build from source
 
-Use Windows 10 or 11 x64 with the .NET 10 SDK, PowerShell, Git and RTK. Run from the repository root. The build uses NuGet for package restore. The packaging script installs a pinned WiX tool into the ignored local .tools directory if absent.
+Use Windows 10 or 11 x64 with the .NET 10 SDK, PowerShell, Git and RTK. Run from the repository root. The build uses NuGet for package restore. The packaging script installs a pinned WiX tool into the ignored local .tools directory if absent. Source builds use manual [Google configuration](docs/GoogleSetup.md#existing-custom-clients-and-source-builds) by default. See [packaging](docs/InstallerTesting.md) for distribution builds.
 
 ```powershell
 rtk dotnet restore EquityFlow.slnx
