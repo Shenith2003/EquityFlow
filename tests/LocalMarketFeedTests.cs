@@ -36,6 +36,17 @@ public sealed class LocalMarketFeedTests : IDisposable
     }
 
     [Fact]
+    public async Task ReadBrokerPreviousCloseWithoutOverwritingLastPrice()
+    {
+        var file=Sample("history.csv");
+        await File.WriteAllTextAsync(file,"Code,Date,Close,Previous Close\nSAMPLE.N0000,2024-03-05,12.30,11.125\n");
+        var data=await new LocalMarketFeed(file).ReadAsync(default);
+        var price=Assert.Single(AuthorizedFeed.Changes(new Book(),data,true).OfType<Price>());
+        Assert.Equal(12.30m,price.Close);
+        Assert.Equal(11.125m,price.PreviousClose);
+    }
+
+    [Fact]
     public async Task TsvReadsCurrentFileEachTimeAndRepeatsAreFilteredByTheBook()
     {
         var path = Sample("export.tsv");

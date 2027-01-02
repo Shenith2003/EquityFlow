@@ -82,7 +82,7 @@ public partial class Shell
             await VerifyDriveUI(root);
             File.AppendAllText(log,"Manage records, cloud settings, in-memory save, close warning, automatic retry and back up & close verified\n");
             await VerifyHoldingsPanel(root);
-            File.AppendAllText(log,"Five holdings, CSE selection, timestamps, missing quote and signed stock and net results verified\n");
+            File.AppendAllText(log,"Five holdings, day change, dated P/L, trading day rollover and price history readback verified\n");
             File.AppendAllText(log,"Simulation and consolidation verified\nPASS\n");
             Application.Current.Shutdown(0);
         }catch(Exception e){File.WriteAllText("smoke-error.log",e.ToString());Application.Current.Shutdown(2);}
@@ -164,7 +164,8 @@ public partial class Shell
             var form=OwnedWindows.OfType<Form>().Single(w=>w.IsVisible);
             try{
                 if(form.Fields["Data source"] is not ComboBox {SelectedIndex:3} ||
-                    !Descendants(form).OfType<TextBlock>().Any(t=>t.IsVisible&&t.Text.Contains("www.cse.lk")))
+                    !Descendants(form).OfType<TextBlock>().Any(t=>t.IsVisible&&t.Text.Contains("www.cse.lk")) ||
+                    !Descendants(form).OfType<CheckBox>().Any(c=>c.IsVisible&&c.IsChecked==false&&c.Content as string=="Auto-save daily price history"))
                     throw new InvalidOperationException("Missing CSE opt-in.");
             }finally{form.Close();}
         },DispatcherPriority.ApplicationIdle);
@@ -185,21 +186,40 @@ public partial class Shell
         vm.Save(new Entry{PortfolioId=sample.Id,AccountId=vm.A!,Kind=Kind.Dividend,Code=codes[1],Date=now.AddDays(-3),
             State=State.Received,ToBank=true,Amount=40});
         var stamp=new DateTimeOffset(now.AddDays(-1).AddHours(14)).ToUnixTimeMilliseconds();
-        ResetMarket(new(Seconds:60,Cse:true));
+        ResetMarket(new(Seconds:60,Cse:true,AutoHistory:true));
         foreach(int count in new[]{4,5}){
             var payload=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new{
-                reqTradeSummery=codes.Take(count).Select((code,i)=>new{symbol=code,price=values[i],lastTradedTime=stamp+i*1000})});
-            vm.LivePrices.Apply(book,CseTradeSummary.Parse(payload),false,true);
-            vm.Refresh();
+                reqTradeSummery=codes.Take(count).Select((code,i)=>new{symbol=code,price=values[i],previousClose=24m,lastTradedTime=stamp+i*1000})});
+            var batch=CseTradeSummary.Parse(payload);
+            var changes=CseHistory.Changes(book,batch);
+            if(changes.Length!=(count==4?4:1)||!ApplyPrices(PriceSource,batch,changes)||CseHistory.Changes(book,batch).Length!=0)
+                throw new InvalidOperationException("Daily price history did not deduplicate.");
             Theme("Dark");
             Go(0);
             await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
             if(count==4)CheckDashboard("4/5 priced","No price","N/A");
-            else CheckDashboard("5/5 priced","-175.00","-135.00","14:00:04","+227.50","-310.00");
+            else CheckDashboard("5/5 priced","-175.00","-135.00","14:00:04","+227.50","-310.00",
+                "Today's P/L","N/A","Last day P/L","+125.00","+5.75","+23.96%","+287.50","-250.00");
         }
         var bmp=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
         bmp.Render(this);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
         using var output=File.Create(Path.Combine(root,"Holdings.png"));png.Save(output);
+        var openHistory=Dispatcher.InvokeAsync(()=>{
+            var dialog=OwnedWindows.OfType<Form>().Single(w=>w.IsVisible);
+            try{
+                if(Descendants(dialog).OfType<DataGrid>().Single().Items.Count!=5)
+                    throw new InvalidOperationException("Saved price history rows missing.");
+            }finally{dialog.Close();}
+        },DispatcherPriority.ApplicationIdle);
+        HoldingHistory(snap.Holdings);
+        await openHistory;
+        var today=new MarketBatch("Synthetic","Test",codes.Select((code,i)=>
+            new Quote(code,now,values[i]+.25m,PreviousClose:values[i])).ToList());
+        ApplyPrices(PriceSource,today,CseHistory.Changes(book,today));
+        vm.Load();Go(0);
+        CheckDashboard("Today's P/L","+62.50","+12.50","+0.25","-112.50","-72.50");
+        if(book.Prices.Count(q=>q.Source==CseHistory.Source)!=10||vm.LivePrices.Count!=0)
+            throw new InvalidOperationException("Trading day rollover lost a saved price.");
     }
 
     async Task VerifyUnlockOptions(string root)

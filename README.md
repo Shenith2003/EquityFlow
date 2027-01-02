@@ -47,7 +47,8 @@
 | --- | --- |
 | Track positions | Replay fills, settlements, transfers, dividends and corporate actions using weighted average or FIFO. Keep paper portfolios separate. |
 | Check performance | Review historical equity, realized and unrealized results, cash, concentration, returns and drawdown. Missing quotations remain visible. |
-| Track gains and losses | **Dashboard → Connect CSE → Save** enables optional [CSE trade summaries](docs/Providers.md#cse-trade-summary) for LKR holdings. See each share class, price time, market value and unrealized gain or loss. Quotes can be delayed. |
+| Track daily gains and losses | **Dashboard → Connect CSE → Save** enables optional [CSE trade summaries](docs/Providers.md#cse-trade-summary) for LKR holdings. Compare each stock with its previous close, see the day's P/L alongside your unrealized result and check each quote's time. Quotes can be delayed. |
+| Build a price history | Enable **Auto-save daily price history** in **Price updates**. **Dashboard → Price history** shows saved prices, previous closes and daily changes. Upgrade all devices to 1.7 or later before saving a shared book. |
 | Follow other price sources | [Price updates](docs/Providers.md) reads an authorized HTTPS snapshot or local broker export at intervals from five seconds. Review prices before saving or enable scheduled imports. |
 | Update prices offline | Enter a price and timestamp, map an Excel, CSV or TSV file or review a [JSON market snapshot](docs/Providers.md). No exchange subscription is bundled. |
 | Manage records | **Ctrl M** opens search, creation, editing and deletion with validation. Review the effect of a correction or [start an empty book](docs/Reset.md) after verification. |

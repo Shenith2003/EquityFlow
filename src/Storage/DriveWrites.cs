@@ -153,7 +153,7 @@ public sealed partial class Store
                 using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(2));
                 var remote=Task.Run(()=>Cloud.RefreshAsync(timeout.Token)).GetAwaiter().GetResult()??throw new CloudException("Drive backup unavailable.");
                 try{
-                    if(previous!=ReviewImage(remote)){
+                    if(previous!=ReviewImage(remote,useCurrentSchema:true)){
                         syncError="Drive changed since the last sync. Use Sync now before updating.";
                         throw new CloudException(SyncError);
                     }

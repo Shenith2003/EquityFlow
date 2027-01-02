@@ -57,7 +57,9 @@ public partial class Shell
     }
     decimal? Change(string code)
     {
-        var q=vm.Prices(code);if(q.Count<2)return null;
+        var q=vm.Prices(code);
+        if(q.LastOrDefault()?.PreviousClose is decimal reference)return Calc.Percent(q[^1].Close-reference,reference);
+        if(q.Count<2)return null;
         var prior=q.LastOrDefault(x=>x.Date.Date<q[^1].Date.Date);
         return prior==null?null:Calc.Percent(q[^1].Close-prior.Close,prior.Close);
     }
@@ -102,12 +104,13 @@ public partial class Shell
     {
         var f=new Form(this,"Manual market observation",480,710);
         f.Text("Security or index",q?.Code??code);f.Text("As of",q?.Date??DateTime.Now);f.Text("Close",q?.Close);
+        f.Text("Previous close",q?.PreviousClose);
         f.Text("Source",q?.Source??"Manual");f.Text("Open",q?.Open);f.Text("High",q?.High);f.Text("Low",q?.Low);f.Text("Volume",q?.Volume);f.Text("Market cap",q?.MarketCap);
         if(q!=null)Remove(f,q);
         if(f.Run(()=>{
             var symbol=f.Required("Security or index").ToUpperInvariant();
             var source=f.Required("Source");
-            var price=new Price(symbol,f.Date("As of"),f.N("Close"),source.StartsWith("Manual")?source:"Manual • "+source,f.Opt("Open"),f.Opt("High"),f.Opt("Low"),f.Opt("Volume"),f.Opt("Market cap"));
+            var price=new Price(symbol,f.Date("As of"),f.N("Close"),source.StartsWith("Manual")?source:"Manual • "+source,f.Opt("Open"),f.Opt("High"),f.Opt("Low"),f.Opt("Volume"),f.Opt("Market cap"),f.Opt("Previous close"));
             if(price.Date>DateTime.Now)throw new ArgumentException("The quote must be observed in the past.");
             if(q!=null){
                 if(!Yes("Replace this price observation? Historical valuations may change."))return false;
@@ -128,7 +131,8 @@ public partial class Shell
             Btn("Research",()=>Next(()=>ResearchEdit(code))),Btn("Journal",()=>Next(()=>ItemEdit(new Item("Journal","",vm.P??"",Code:code,Date:DateTime.Today)))),
             Btn("Watch",()=>Next(()=>ItemEdit(new Item("Watch","",Code:code)))),Btn("Alert",()=>Next(()=>ItemEdit(new Item("Alert","",vm.P??"",vm.A??"",code))))));
         f.Add(Plot(q.Select(x=>(x.Date,(decimal?)x.Close)),code,210,q));
-        f.Add(GridList("Price history",q.AsEnumerable().Reverse().Select(x=>new{_=x,x.Date,x.Close,x.Open,x.High,x.Low,x.Volume,x.Source}),x=>{
+        f.Add(GridList("Price history",q.AsEnumerable().Reverse().Select(x=>new{_=x,x.Date,x.Close,x.PreviousClose,
+            Change=x.Close-x.PreviousClose,ChangePct=Pct(Calc.Percent(x.Close-x.PreviousClose,x.PreviousClose)),x.Source,x.Open,x.High,x.Low,x.Volume}),x=>{
             if(book.Prices.Contains(x._))Next(()=>PriceEdit(code,x._));
             else Info(L("Choose Save prices in CSE market before editing a session quote.",
                 "සැසියේ මිල වෙනස් කිරීමට පෙර කොටස් වෙළෙඳපොළ පිටුවෙන් මිල සුරකින්න."));

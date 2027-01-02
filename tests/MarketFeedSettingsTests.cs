@@ -12,6 +12,23 @@ public sealed class MarketFeedSettingsTests : IDisposable
     public void Dispose() => root.Delete(true);
 
     [Fact]
+    public void ExistingCseUsersOptInToHistoryOnEachDevice()
+    {
+        using var store=Open();
+        store.SetSecret("MarketFeedV2","""{"Url":"","Token":"","FilePath":"","Seconds":60,"Preview":true,"Cse":true}""");
+        var old=MarketFeedSettings.Read(store,"Off");
+        Assert.True(old.Cse);
+        Assert.False(old.AutoHistory);
+        var automatic=old with {AutoHistory=true};
+        automatic.Save(store);
+        Assert.Equal(automatic,MarketFeedSettings.Read(store,"Off"));
+        Assert.Empty(store.Load().Settings);
+        Assert.Throws<ArgumentException>(()=>new MarketFeedSettings(Url,Seconds:60,AutoHistory:true).Save(store));
+        new MarketFeedSettings().Save(store);
+        Assert.False(MarketFeedSettings.Read(store,"Off").AutoHistory);
+    }
+
+    [Fact]
     public void CseIsDeviceOnlyAndCannotCarryCredentialsOrWriteSnapshots()
     {
         using var store = Open();

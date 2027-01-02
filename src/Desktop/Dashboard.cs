@@ -105,14 +105,15 @@ public partial class Shell
                 Step("\uE9D2",L("Market prices","වෙළෙඳපොළ මිල"),L("Add dated prices for the companies you own or follow.","සමාගම් සඳහා දින සහිත මිල ගණන් එක් කරන්න."),PageName(6),()=>Go(6))));
             return area;
         }
-        if(active>0 && ShowWidget("Holdings"))area.Children.Add(HoldingPrices().Gap(bottom:15));
+        var daily=DailyResults.Calculate(vm.ValuationBook,snap,vm.P,vm.A,vm.Paper);
+        if(active>0 && ShowWidget("Holdings"))area.Children.Add(HoldingPrices(daily).Gap(bottom:15));
         if(snap.Warnings.Count>0)area.Children.Add(Card(Pair(Col(Txt(L("Check your balances and prices","ශේෂ සහ මිල පරීක්ෂා කරන්න"),14,"Warning",true),Txt(string.Join("\n",snap.Warnings.Take(3).Select(Message)),12,"Soft").Gap(top:5)),Btn("Review market",()=>Go(6))),13).Gap(bottom:15));
         var history=vm.History();
         if(ShowWidget("History"))area.Children.Add(Split(Timeline(history),Figures(L("Cash overview","මුදල් සාරාංශය"),
             (L("Deposits","තැන්පතු"),M(snap.Deposits)),(L("Withdrawals","ආපසු ගැනීම්"),M(snap.Withdrawals)),
             ("Net contributions",M(snap.NetCapital)),("Settled",M(snap.Settled)),("Unsettled",M(snap.Unsettled)),("Total cash",M(snap.Cash))),1.9).Gap(bottom:15));
         if(ShowWidget("Returns"))area.Children.Add(Split(Figures(L("Investment return","ආයෝජන ප්‍රතිලාභ"),("Realized",Signed(snap.Realized)),("Unrealized",Signed(snap.Unrealized)),("Dividends",M(snap.Dividends)),("Yield on remaining cost",Pct(snap.YieldPct)),("Transaction fees",M(snap.Fees))),
-          Figures(L("Performance","කාර්ය සාධනය"),("Day P/L",Signed(vm.History(vm.AsOf).Profit)),("Month to date",Signed(vm.History(new(vm.AsOf.Year,vm.AsOf.Month,1)).Profit)),("Year to date",Signed(vm.History(new(vm.AsOf.Year,1,1)).Profit)),
+          Figures(L("Performance","කාර්ය සාධනය"),("Day P/L",Signed(daily.Profit)),("Month to date",Signed(vm.History(new(vm.AsOf.Year,vm.AsOf.Month,1)).Profit)),("Year to date",Signed(vm.History(new(vm.AsOf.Year,1,1)).Profit)),
           ("Best",Rank(false)),("Lowest",Rank(true)))).Gap(bottom:15));
         if(ShowWidget("Allocation"))area.Children.Add(Split(Allocation("Company"),Allocation("Sector")).Gap(bottom:15));
         if(ShowWidget("Activity"))area.Children.Add(Activity(vm.Entries.Take(6),"Recent activity").Gap(bottom:15));

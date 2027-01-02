@@ -23,12 +23,12 @@ public sealed partial class Store
     static string Profile=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"EquityFlow");
     public static bool HasLocalProfile=>File.Exists(Path.Combine(Profile,"equityflow.db")) || File.Exists(Path.Combine(Profile,"location.dat"));
 
-    static SqliteConnection Memory()
+    static SqliteConnection Memory(int schema=SchemaVersion)
     {
         var result=Open(":memory:","",SqliteOpenMode.Memory);
         try{
             using var init=Cmd(result,null,"PRAGMA journal_mode=MEMORY; PRAGMA temp_store=MEMORY;");
-            init.ExecuteNonQuery();Migrate(result,true);return result;
+            init.ExecuteNonQuery();Migrate(result,true,schema);return result;
         }catch{result.Dispose();throw;}
     }
     Store(CloudSession session,SqliteConnection connection)
@@ -37,7 +37,7 @@ public sealed partial class Store
     }
     static byte[] Encode(SqliteConnection connection)
     {
-        var image=new Image(TransferFormat,SchemaVersion,[]);
+        var image=new Image(TransferFormat,Version(connection,false),[]);
         foreach(var table in TransferTables)
         {
             using var command=Cmd(connection,null,$"SELECT * FROM {table} ORDER BY "+(table=="sqlite_sequence"?"name":"rowid"));
@@ -55,10 +55,10 @@ public sealed partial class Store
     static SqliteConnection Decode(byte[] bytes)
     {
         var image=JsonSerializer.Deserialize<Image>(bytes)??throw new InvalidDataException("Missing book.");
-        if(image.Format!=TransferFormat || image.Schema!=SchemaVersion ||
-            image.Tables.Count!=TransferTables.Length || !TransferTables.All(image.Tables.ContainsKey))
+        if(image.Format!=TransferFormat || image.Schema is < 2 or > SchemaVersion ||
+            image.Tables==null || image.Tables.Count!=TransferTables.Length || !TransferTables.All(image.Tables.ContainsKey))
             throw new InvalidDataException("Unsupported EquityFlow cloud schema. Check for an update.");
-        var result=Memory();
+        var result=Memory(image.Schema);
         try
         {
             using(var tx=result.BeginTransaction())
@@ -86,14 +86,16 @@ public sealed partial class Store
                 }
                 tx.Commit();
             }
-            VerifySchema(result);
-            var book=Inspect(result);
-            if(!book.Portfolios.Any(p=>!p.Virtual) || book.Accounts.Count==0)
-                throw new InvalidDataException("Cloud book is missing a real portfolio or account.");
+            // Verify byte-for-byte using the original column layout, then migrate only in memory.
             var check=Encode(result);
             try{
                 if(!bytes.AsSpan().SequenceEqual(check))throw new InvalidDataException("Cloud restore checksum mismatch.");
             }finally{CryptographicOperations.ZeroMemory(check);}
+            Migrate(result,false);
+            VerifySchema(result);
+            var book=Inspect(result);
+            if(!book.Portfolios.Any(p=>!p.Virtual) || book.Accounts.Count==0)
+                throw new InvalidDataException("Cloud book is missing a real portfolio or account.");
             return result;
         }catch{result.Dispose();throw;}
     }
@@ -105,10 +107,16 @@ public sealed partial class Store
         try{result.Save(new Portfolio("Personal"),new Account("Primary account"));return result;}
         catch{result.Dispose();throw;}
     }
-    public static string ReviewImage(byte[] data)
+    public static string ReviewImage(byte[] data)=>ReviewImage(data,false);
+    static string ReviewImage(byte[] data,bool useCurrentSchema)
     {
         using var decoded=Decode(data);
-        return Summary(Inspect(decoded),data);
+        var book=Inspect(decoded);
+        if(!useCurrentSchema)return Summary(book,data);
+        // Update checks must compare both books in the same schema before the first upgraded save.
+        var current=Encode(decoded);
+        try{return Summary(book,current);}
+        finally{CryptographicOperations.ZeroMemory(current);}
     }
     static string Summary(Book b,byte[] data)
     {

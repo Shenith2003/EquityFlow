@@ -11,7 +11,7 @@ public abstract record Entity
 public record Portfolio(string Name, bool Virtual = false, string Strategy = "") : Entity;
 public record Account(string Name, string Broker = "", string Reference = "", bool Active = true) : Entity;
 public record Security(string Code, string Name, string Sector = "", string Class = "", string Exchange = "CSE", string Notes = "", string Tags = "") : Entity;
-public record Price(string Code, DateTime Date, decimal Close, string Source, decimal? Open = null, decimal? High = null, decimal? Low = null, decimal? Volume = null, decimal? MarketCap = null) : Entity;
+public record Price(string Code, DateTime Date, decimal Close, string Source, decimal? Open = null, decimal? High = null, decimal? Low = null, decimal? Volume = null, decimal? MarketCap = null, decimal? PreviousClose = null) : Entity;
 public record Schedule(string AccountId, DateTime Date, decimal BuyRate, decimal SellRate, decimal Minimum = 0, decimal Fixed = 0, decimal? DayRate = null) : Entity;
 
 // One execution per event. ParentId links fills to their order or a reinvestment to a dividend.

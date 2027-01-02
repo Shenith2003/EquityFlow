@@ -20,6 +20,14 @@ Settled cash is the sum of settled cash legs. Unsettled cash includes positive r
 
 Paid dividend income uses net receipts. A bank payment does not credit broker cash. An announced or expected dividend contributes no receipts. Standalone charges and taxes reduce profit. Trade charges enter basis or net proceeds, so subtracting them again would double count them. Total profit includes realized, unrealized, net dividends and interest, less standalone expenses. Equity is marked holdings plus broker cash. A split changes shares and unit cost while preserving basis. An internal transfer carries basis across accounts and posts balanced legs, with no consolidated contribution.
 
+## Daily movement
+
+The position's price change is the day's quote minus the previous close, with the percentage measured against that close. The feed supplies the comparison price even across weekends. When it is missing, a dated, midnight close from the exact prior day can serve as a fallback. A saved CSE intraday observation never substitutes for that reference.
+
+Position day P/L equals closing units times the day's quote, minus opening units times the previous close, plus net proceeds of sales and minus the cost of purchases that day. The ledger includes execution fees in both cash amounts. Zero opening or closing units require no corresponding quote. Day net profit includes positions sold in full, received dividends including payments to a bank, and interest, less fees and taxes booked separately. Capital movements are excluded.
+
+If a required reference, trade date or adjustment is missing, the affected amount is unavailable. A transfer, opening share balance or change to share units can require a separate adjustment. The dashboard replays a displayed earlier session using that date's holdings and activity. All-time unrealized profit continues to use remaining cost.
+
 ## Return conventions
 
 The dashboard's simple lifetime percentage divides cumulative profit by opening capital plus gross deposits. It does not annualize or adjust for timing. Yield on remaining cost divides cumulative received income by current remaining basis. These ratios can be uninformative after large sales or transfers. Use the period performance report to evaluate different cash-flow timing.

@@ -4,7 +4,7 @@ using System.Text.Json;
 namespace EquityFlow;
 
 public record MarketBatch(string Source,string Status,List<Quote> Prices,List<Notice>? Announcements=null);
-public record Quote(string Code,DateTime Date,decimal Close,decimal? Open=null,decimal? High=null,decimal? Low=null,decimal? Volume=null,decimal? MarketCap=null,string? Name=null,string? Sector=null,string? Class=null);
+public record Quote(string Code,DateTime Date,decimal Close,decimal? Open=null,decimal? High=null,decimal? Low=null,decimal? Volume=null,decimal? MarketCap=null,string? Name=null,string? Sector=null,string? Class=null,decimal? PreviousClose=null);
 public record Notice(string Code,string Title,DateTime Date,string Type,string Url,string? Summary=null);
 
 public interface IMarketProvider
@@ -80,7 +80,7 @@ public sealed class AuthorizedFeed(Uri address,string key):IMarketProvider
             if(q==null || string.IsNullOrWhiteSpace(q.Code))throw new InvalidDataException("Each quote must identify a security or index.");
             var code=q.Code.Trim().ToUpperInvariant();
             var at=q.Date.Kind==DateTimeKind.Utc?q.Date.ToLocalTime():q.Date;
-            if(q.Date==default || at>now || q.Close<=0 || q.Volume<0 || q.MarketCap<0 || q.Open<=0 ||
+            if(q.Date==default || at>now || q.Close<=0 || q.PreviousClose<=0 || q.Volume<0 || q.MarketCap<0 || q.Open<=0 ||
                q.High<q.Open || q.High<q.Close || q.Low>q.Open || q.Low>q.Close || q.Low<=0)
                 throw new InvalidDataException("Check the quote timestamp, positive close, price range, volume and market capitalization.");
             var normalized=q with { Code=code,Date=at };
@@ -88,7 +88,7 @@ public sealed class AuthorizedFeed(Uri address,string key):IMarketProvider
                 throw new InvalidDataException("Two quotes in this snapshot conflict for the same symbol and time.");
             if(!existing.Add((code,at)))continue;
             if(codes.Add(code))result.Add(new Security(code,q.Name??code,q.Sector??"",q.Class??""));
-            result.Add(new Price(code,at,q.Close,source,q.Open,q.High,q.Low,q.Volume,q.MarketCap));
+            result.Add(new Price(code,at,q.Close,source,q.Open,q.High,q.Low,q.Volume,q.MarketCap,q.PreviousClose));
         }
         var notices=book.Items.Where(x=>x.Type=="Notice").Select(x=>(x.Code,x.Link,x.Name,x.Date)).ToHashSet();
         foreach(var n in data.Announcements??[])

@@ -10,6 +10,7 @@ public partial class Shell
     MarketFeedSettings? marketConfig;
     TextBlock? marketLabel;
     DateTime nextCheck=DateTime.MinValue;
+    DateTime nextHistoryCheck=DateTime.MinValue;
     DateTime? lastCheck, newestQuote;
     string lastSource="";
     bool fetching,marketRenderPending;
@@ -50,11 +51,16 @@ public partial class Shell
             L("Authorized feed • HTTPS","අවසර ඇති මිල සේවාව • HTTPS"),
             L("CSE • public trade summary (LKR)","CSE • පොදු ගනුදෙනු සාරාංශය (LKR)")};
         var choice=f.Field(L("Data source","දත්ත මූලාශ්‍රය"),Pick(sources,sources[selectCse||old.Cse?3:old.FilePath!=""?1:old.Enabled?2:0],localize:false));
+        var history=new CheckBox{Content=L("Auto-save daily price history","දෛනික මිල ඉතිහාසය ස්වයංක්‍රීයව සුරකින්න"),
+            IsChecked=old.AutoHistory,Foreground=B("Ink"),FontWeight=FontWeights.SemiBold};
         var cse=Col(Txt(L("Automatic CSE prices","ස්වයංක්‍රීය CSE මිල"),16,"Ink",true),
             Txt(L("EquityFlow reads the trade summary at www.cse.lk and matches your full tickers on this PC. No API key, holdings or account details are sent.",
             "EquityFlow විසින් www.cse.lk වෙතින් ගනුදෙනු සාරාංශය ලබාගෙන මෙම PC එකේදී සම්පූර්ණ කොටස් සංකේත සසඳයි. යතුරු, කොටස් නම් හෝ ගිණුම් විස්තර යවන්නේ නැහැ."),13,"Soft").Gap(top:10),
-            Txt(L("Checks on opening, every minute on weekdays from 09:00 to 16:00 Sri Lanka time, and hourly otherwise while unlocked. Quotes stay in memory unless you save them.",
-            "යෙදුම විවෘත කළ විට සහ අගුළු හැර ඇති විට ශ්‍රී ලංකා වේලාවෙන් සතියේ දිනවල 09:00 සිට 16:00 දක්වා මිනිත්තුවකට වරක්ද, අනෙක් වේලාවල පැයකට වරක්ද මිල බලයි. ඔබ සුරකින තුරු මිල මතකයේ පමණයි."),13,"Soft").Gap(top:10),
+            Txt(L("Checks on opening, every minute on weekdays from 09:00 to 16:00 Sri Lanka time, and hourly otherwise while unlocked.",
+            "යෙදුම විවෘත කළ විට සහ අගුළු හැර ඇති විට ශ්‍රී ලංකා වේලාවෙන් සතියේ දිනවල 09:00 සිට 16:00 දක්වා මිනිත්තුවකට වරක්ද, අනෙක් වේලාවල පැයකට වරක්ද මිල බලයි."),13,"Soft").Gap(top:10),
+            history.Gap(top:16),
+            Txt(L("Keep one observation per trading date for each stock held in real portfolios. Saves on the first check, about every 15 minutes and on Refresh when prices change. Saved prices are included in Drive backups in cloud mode. Use version 1.7 or later on all devices.",
+                "සැබෑ කළඹවල ඇති කොටසකට දිනකට එක මිලක් තබයි. පළමු පරීක්ෂාවේදී, විනාඩි 15කට වරක් සහ Refresh කළ විට වෙනස්කම් සුරකියි. Drive කළඹේ මිලත් උපස්ථ වෙනවා. සියලු PC වල 1.7 හෝ අලුත් අනුවාදයක් භාවිත කරන්න."),12,"Soft").Gap(top:6),
             Txt(L("This public source can change or be delayed. Check each trade time. Only enable it if you have permission to use these prices for personal portfolio calculations.",
             "මෙම පොදු සේවාව වෙනස් වීමට හෝ මිල ප්‍රමාද වීමට හැකියි. ගනුදෙනු වේලාව බලන්න. පුද්ගලික කළඹ ගණනයට මේ මිල භාවිත කිරීමට ඔබට අවසර ඇත්නම් පමණක් සක්‍රිය කරන්න."),13,"Warning").Gap(top:10));
         f.Add(cse.Gap(top:8,bottom:15));
@@ -89,7 +95,7 @@ public partial class Shell
             if(choice.SelectedIndex==0)return new();
             if(choice.SelectedIndex==3){
                 if(vm.Currency!="LKR")throw new ArgumentException(L("CSE prices require an LKR book.","CSE මිල සඳහා LKR කළඹක් අවශ්‍යයි."));
-                return new(Seconds:60,Cse:true);
+                return new(Seconds:60,Cse:true,AutoHistory:history.IsChecked==true);
             }
             int seconds=intervals[cadence.SelectedIndex];
             bool preview=mode.SelectedIndex==0;
@@ -131,6 +137,13 @@ public partial class Shell
         try{
             if(f.Run(()=>{
                 var candidate=Candidate();
+                if(candidate.Cse && old.Cse){
+                    candidate.Save(vm.Store);
+                    marketConfig=candidate;
+                    feedVersion++;
+                    nextHistoryCheck=nextCheck=DateTime.MinValue;
+                    return true;
+                }
                 if(vm.LivePrices.Count>0 && !Yes(L("Discard the session quotes and reload the source? Saved prices are preserved.",
                     "සැසියේ මිල ඉවත් කර මූලාශ්‍රය නැවත කියවන්නද? සුරැකි මිල වෙනස් නොවේ.")))return false;
                 candidate.Save(vm.Store);
@@ -147,7 +160,7 @@ public partial class Shell
     {
         feedVersion++;marketConfig=source;marketRenderPending=false;
         feedError=lastSource="";failedRefreshes=0;
-        lastCheck=newestQuote=null;nextCheck=DateTime.MinValue;
+        lastCheck=newestQuote=null;nextHistoryCheck=nextCheck=DateTime.MinValue;
         if(vm.LivePrices.Clear())vm.Refresh();
     }
 
@@ -183,6 +196,8 @@ public partial class Shell
                 (CsePolling.NextSeconds(DateTimeOffset.UtcNow)==60?IntervalLabel(60):L("Off-hours checks","අඩු වාර ගණනකින් පරීක්ෂා කෙරේ")):
             (source.FilePath==""?L("Feed","සේවාව"):L("File","ගොනුව"))+" • "+IntervalLabel(source.Seconds);
         if(lastCheck!=null)state+="   •   "+L("Checked ","පරීක්ෂාව ")+lastCheck.Value.ToString("yyyy-MM-dd HH:mm:ss");
+        if(source.Cse)state+=source.AutoHistory?L("   •   History auto-save on","   •   ඉතිහාසය ස්වයංක්‍රීයව සුරකියි"):
+            L("   •   History off","   •   ඉතිහාසය සුරකින්නේ නැහැ");
         if(vm.Page==6){
             state+=source.Preview?L($" • {vm.LivePrices.Count} session prices",$" • සැසියේ මිල {vm.LivePrices.Count}"):L(" • Saved snapshots"," • සුරැකි පිටපත්");
             if(lastCheck!=null)state+="\n"+lastSource+"   •   "+L("Newest source quote ","මූලාශ්‍රයේ නවතම මිල ")+newestQuote?.ToString("yyyy-MM-dd HH:mm:ss");
@@ -218,16 +233,12 @@ public partial class Shell
             if(manual)Mouse.OverrideCursor=Cursors.Wait;
             var ct=marketLifetime.Token;
             var batch=await Task.Run(()=>Provider(source).ReadAsync(ct),ct);
-            var records=source.Preview?Array.Empty<Entity>():await Task.Run(()=>AuthorizedFeed.Changes(original,batch,fromFile),ct);
+            bool saveDaily=source.AutoHistory && (manual || DateTime.UtcNow>=nextHistoryCheck);
+            Entity[] records=saveDaily?await Task.Run(()=>CseHistory.Changes(original,batch),ct):
+                source.Preview?[]:await Task.Run(()=>AuthorizedFeed.Changes(original,batch,fromFile),ct);
             if(!CanReadMarket()||version!=feedVersion||!ReferenceEquals(book,original))return;
-            bool changed;
-            if(source.Preview){
-                changed=vm.LivePrices.Apply(original,batch,fromFile,source.Cse);
-                if(changed)vm.Refresh();
-            }else{
-                changed=records.Length>0;
-                if(changed)vm.Save(records);
-            }
+            bool changed=ApplyPrices(source,batch,records);
+            if(saveDaily)nextHistoryCheck=DateTime.UtcNow.AddMinutes(15);
             lastCheck=DateTime.Now;
             newestQuote=batch.Prices.Max(q=>q.Date.Kind==DateTimeKind.Utc?q.Date.ToLocalTime():q.Date);
             lastSource=batch.Source+" • "+(string.IsNullOrWhiteSpace(batch.Status)?L("Delay unknown","ප්‍රමාදය නොදනී"):batch.Status);
@@ -235,7 +246,7 @@ public partial class Shell
             if(!SessionLocked && IsVisible && IsEnabled){
                 if(changed && vm.Page is 0 or 1 or 3 or 6 or 7 or 10 or 11 or 12 or 15 or 16)
                     RenderMarketChange();
-                if(changed && !source.Preview)Guard(()=>CheckAlerts(false));
+                if(records.Length>0)Guard(()=>CheckAlerts(false));
                 if(manual && !changed && vm.Page!=0)Info(L("No newer matching prices. Check the full ticker and source time.",
                     "ගැළපෙන අලුත් මිල නැහැ. සම්පූර්ණ සංකේතය සහ වේලාව පරීක්ෂා කරන්න."));
             }
@@ -257,6 +268,16 @@ public partial class Shell
                 ShowPriceStatus();
             }
         }
+    }
+
+    bool ApplyPrices(MarketFeedSettings source,MarketBatch batch,Entity[] records)
+    {
+        // Store the batch atomically before rebuilding the view. LivePriceWindow prunes
+        // persisted quotes and keeps newer or watchlist-only observations in memory.
+        if(records.Length>0)vm.Save(records);
+        bool changed=source.Preview && vm.LivePrices.Apply(book,batch,source.FilePath!="",source.Cse);
+        if(changed)vm.Refresh();
+        return changed || records.Length>0;
     }
 
     void RenderMarketChange()

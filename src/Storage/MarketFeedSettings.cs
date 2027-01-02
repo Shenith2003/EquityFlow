@@ -6,7 +6,7 @@ namespace EquityFlow;
 
 /// <summary>Device-only feed configuration. No path, endpoint or bearer token belongs in a book.</summary>
 public sealed record MarketFeedSettings(string Url = "", string Token = "", string FilePath = "",
-    int Seconds = 0, bool Preview = true, bool Cse = false)
+    int Seconds = 0, bool Preview = true, bool Cse = false, bool AutoHistory = false)
 {
     const string Key = "MarketFeedV2";
     static readonly JsonSerializerOptions Json = new()
@@ -68,8 +68,10 @@ public sealed record MarketFeedSettings(string Url = "", string Token = "", stri
     {
         if (Url == null || Token == null || FilePath == null || (Url.Length > 0 && FilePath.Length > 0))
             throw new ArgumentException("Choose one price source.");
+        if (AutoHistory && !Cse)
+            throw new ArgumentException("Daily history requires the CSE trade summary.");
         if (Cse && (Url.Length != 0 || Token.Length != 0 || FilePath.Length != 0 || !Preview || Seconds != 60))
-            throw new ArgumentException("CSE quotes use a fixed source, a one-minute interval and session prices only.");
+            throw new ArgumentException("CSE quotes require the fixed source and a one-minute interval.");
         if (Seconds is not (0 or 5 or 15 or 30 or 60 or 300 or 900 or 1800 or 3600 or 14400) ||
             (!Preview && Seconds is > 0 and < 300))
             throw new ArgumentException("Choose a supported interval. Saved updates require at least five minutes.");

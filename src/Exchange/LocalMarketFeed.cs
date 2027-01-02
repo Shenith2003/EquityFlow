@@ -110,6 +110,7 @@ public sealed class LocalMarketFeed(string path) : IMarketProvider
         "CLOSE" or "PRICE" or "LAST" or "CLOSINGPRICE" or "LASTPRICE" or "TRADEPRICE" or "LASTTRADEDPRICE" or "LTP" => "Close",
         "OPEN" => "Open", "HIGH" => "High", "LOW" => "Low", "VOLUME" => "Volume",
         "MARKETCAP" or "MARKETCAPITALIZATION" => "MarketCap",
+        "PREVIOUSCLOSE" or "PREVCLOSE" => "PreviousClose",
         "SOURCE" or "PROVIDER" => "Source", "NAME" or "COMPANYNAME" => "Name", "CLASS" => "Class", "SECTOR" => "Sector",
         _ => throw new InvalidDataException("Use a price-only snapshot. Unknown or blank column in the header.")
     };
@@ -164,7 +165,7 @@ public sealed class LocalMarketFeed(string path) : IMarketProvider
             if (source != rowSource) throw new InvalidDataException("Use one source per price snapshot.");
             quotes.Add(new Quote(code, date, Number("Close") ?? throw new InvalidDataException($"Missing close on price row {row}."),
                 Number("Open"), Number("High"), Number("Low"), Number("Volume"), Number("MarketCap"),
-                Get("Name"), Get("Sector"), Get("Class")));
+                Get("Name"), Get("Sector"), Get("Class"), Number("PreviousClose")));
         }
         return new MarketBatch(source ?? "Local file", "Local snapshot", quotes);
     }

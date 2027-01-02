@@ -1,8 +1,12 @@
 # Using EquityFlow
 
-**Windows x64 · 1.6.0** &nbsp; [Google sign-in and recovery](https://github.com/Shenith2003/EquityFlow/blob/main/docs/GoogleSetup.md) · [Installation](https://github.com/Shenith2003/EquityFlow/blob/main/docs/Installation.md)
+**Windows x64 · 1.7.0** &nbsp; [Google sign-in and recovery](https://github.com/Shenith2003/EquityFlow/blob/main/docs/GoogleSetup.md) · [Installation](https://github.com/Shenith2003/EquityFlow/blob/main/docs/Installation.md)
 
 ## සිංහලෙන් ආරම්භ කරමු
+
+**Day change** යටතේ පෙර අවසන් මිලට සාපේක්ෂව කොටසක මිල වෙනසත් ප්‍රතිශතයත් පෙන්වනවා. **Today's P/L** අද දින ලාභය හෝ අලාභයයි. අද මිල නැත්නම් අවසන් ගනුදෙනු දිනයේ ප්‍රතිඵලය දිනය සමඟ වෙනම බලන්න.
+
+**Price updates → Auto-save daily price history → Save** තෝරන්න. දිනකට කොටසකට එක් මිලක් බැගින් **Price history** වෙතින් බලන්න. සුරකින මිල දවස මැද ගත් මිලක් විය හැකියි. Drive කළඹකට සුරැකීමට පෙර සෑම පරිගණකයකම EquityFlow 1.7 හෝ පසු අනුවාදයක් භාවිත කරන්න.
 
 GitHub එකෙන් බාගත් නිල installer එක භාවිත කළා නම් පළමු තිරයේ **Sign in with Google** තෝරා බ්‍රවුසරයෙන් ඔබේ ගිණුමට පිවිසෙන්න. Google Cloud project එකක් හෝ JSON ගොනුවක් අවශ්‍ය නැහැ. ඔබේ කළඹ සංකේතනය කිරීමට වෙනම මුරවැකියක් යොදන්න. එය නැති වුවහොත් දත්ත නැවත ලබාගත නොහැක. අන්තර්ජාලය නැතිව වැඩ කිරීමට **Use local mode on this PC** තෝරන්න. පසුව **Settings → Cloud & account → Migrate this book** මගින් දත්ත රැගෙන යා හැකියි. **Backup unconfirmed** පෙන්වන විට වැඩසටහන වසා නොදමා **Sync now** යොදන්න.
 
@@ -88,7 +92,9 @@ Record deposits, withdrawals, fees, interest, tax, opening cash and corrections 
 
 **Dashboard → Connect CSE → Save** enables the optional CSE public trade summary for an LKR book. Use this source only if authorized. The app checks while unlocked, every minute on weekdays from 09:00 to 16:00 Sri Lanka time and hourly outside that window. Quotes can be delayed. **Price time** shows the observation in PC time. **Checked** shows the last successful request. Your securities stay on this PC during the request. The session quotes disappear on exit unless you choose to save them. To disconnect, choose **Price updates → Use offline mode → Save**.
 
-**Dashboard → Unrealized P/L** compares each position's market value with its remaining cost including fees. The signed percentage uses that cost as its base. Total net profit includes dividends and realized results. Missing prices produce N/A. Earlier observations show their dates. Use **Refresh** to check again.
+**Dashboard → Day change** compares the quote to the previous close. Position day P/L includes buys, sells and transaction fees. Portfolio day P/L includes income and expenses. When all quotes predate today, check the date above **Last day P/L**. Today's result stays unavailable until it can be calculated. **Unrealized P/L** compares market value to remaining cost, including fees. Total net profit also includes dividends and realized results.
+
+Choose **Price updates → Auto-save daily price history → Save** to record one rolling observation per trade date for stocks held in real LKR portfolios. The first check, checks about 15 minutes apart and **Refresh** save changes while open and unlocked. Saved history syncs in Drive mode. Use **Dashboard → Price history** to review each dated price. The last saved observation can be intraday. There is no backfill while closed. Turn off the checkbox to stop collecting history without deleting any prices. Update all devices to 1.7 or later before saving a shared book.
 
 **CSE market → Price updates** can also poll a local UTF-8 broker export (CSV, TSV, JSON) or an authorized HTTPS snapshot feed. Use the full share code, Date with an ISO time and Close. Choose **Test without saving**, check the values and timestamps and then save your settings. Data availability and delay depend on your source. **Delayed CSE prices** opens the public TradingView board in your browser and sends no holdings. This board is separate from portfolio valuations.
 

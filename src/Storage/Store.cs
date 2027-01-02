@@ -11,7 +11,7 @@ public record BackupInfo(DateTime Date, string Path, string Action);
 public sealed partial class Store : IDisposable
 {
     private const int ApplicationId = 0x4551464C; // EQFL
-    private const int SchemaVersion = 2;
+    private const int SchemaVersion = 3;
     private readonly Lock gate = new();
     private FileStream? lease;
     private readonly string key;

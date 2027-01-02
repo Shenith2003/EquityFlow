@@ -57,7 +57,7 @@ public static class Engine
 
     internal static bool Valid(Price p) =>
         !string.IsNullOrWhiteSpace(p.Code) && p.Date != default && !string.IsNullOrWhiteSpace(p.Source) &&
-        p.Close > 0 && p.Volume is not < 0 && p.MarketCap is not < 0 && p.Open is not <= 0 &&
+        p.Close > 0 && p.PreviousClose is not <= 0 && p.Volume is not < 0 && p.MarketCap is not < 0 && p.Open is not <= 0 &&
         p.High is not <= 0 && p.Low is not <= 0 && !(p.High < p.Close || p.High < p.Open ||
         p.Low > p.Close || p.Low > p.Open);
 

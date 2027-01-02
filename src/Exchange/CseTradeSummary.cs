@@ -16,7 +16,7 @@ public sealed class CseTradeSummary : IMarketProvider
 
     // The exchange spells the array name "Summery" in this response.
     sealed record Summary([property: JsonPropertyName("reqTradeSummery")] List<Trade?>? Trades);
-    sealed record Trade(string? Symbol, decimal? Price, long? LastTradedTime);
+    sealed record Trade(string? Symbol, decimal? Price, long? LastTradedTime, decimal? PreviousClose);
     static readonly JsonSerializerOptions Json = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase, AllowDuplicateProperties = false
@@ -53,7 +53,7 @@ public sealed class CseTradeSummary : IMarketProvider
         foreach (var row in summary.Trades)
         {
             if (row == null || string.IsNullOrWhiteSpace(row.Symbol) || row.Symbol.Length > 50 ||
-                row.Symbol.Any(char.IsControl) || row.Price < 0 || row.LastTradedTime < 0)
+                row.Symbol.Any(char.IsControl) || row.Price < 0 || row.PreviousClose < 0 || row.LastTradedTime < 0)
                 throw new InvalidDataException(Invalid);
             // Keep the complete share class. Never match on a company's root symbol.
             string code = row.Symbol.Trim().ToUpperInvariant();
@@ -63,7 +63,8 @@ public sealed class CseTradeSummary : IMarketProvider
                 continue;
             // Exclude Unix seconds masquerading as milliseconds, and future trades.
             if (stamp < 100_000_000_000L || stamp > now) throw new InvalidDataException(Invalid);
-            prices.Add(new Quote(code, DateTimeOffset.FromUnixTimeMilliseconds(stamp).UtcDateTime, close));
+            prices.Add(new Quote(code, DateTimeOffset.FromUnixTimeMilliseconds(stamp).UtcDateTime, close,
+                PreviousClose: row.PreviousClose is > 0 ? row.PreviousClose : null));
         }
         if (prices.Count == 0) throw new InvalidDataException("No dated trades in the CSE trade summary.");
         return new MarketBatch("CSE trade summary", "Delay unknown", prices);

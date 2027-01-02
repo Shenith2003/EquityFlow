@@ -37,7 +37,13 @@ The app requests the [CSE website](https://www.cse.lk/) trade summary with one e
 
 The dashboard shows market value less remaining cost, including acquisition fees, and the percentage of that cost. **Total net profit** also accounts for realized results, dividends, interest and expenses. A dividend paid to the bank contributes once to net profit and stays outside broker cash. **Day P/L** requires suitable history.
 
-The CSE option uses session prices. Automatic checks do not change the ledger or write to Drive. To keep the observations, use **CSE market → Save prices** and review the list before saving. To stop, choose **Price updates → Use offline mode → Save**.
+### Daily change and price history
+
+Day change compares the quoted price to the previous closing price supplied by CSE. The dashboard uses the observation date in local PC time. The day's position P/L also accounts for filled buys and sells, including fees. Portfolio day P/L includes net dividends, interest and expenses, and excludes deposits and withdrawals. A missing reference or unsupported change in units can make the result unavailable. When every displayed quote predates the selected day, a dated last-session result appears separately. This preserves the distinction between movement on the last trading day and a day without quotes.
+
+To keep history, select **Price updates → Auto-save daily price history → Save**. It is off by default, including for users upgrading from 1.6. An enabled PC updates one automatic price per observed trade date and full ticker across real LKR portfolios. New prices are displayed on every check. The first successful check, periodic checks about 15 minutes apart and **Refresh** save changed observations together. A new observation can replace that day's earlier automatic row. Manual and imported observations remain separate. Watchlist-only and simulation-only companies are excluded. Open **Dashboard → Price history** for the current holdings or **CSE market** for a company's full history.
+
+Keep the app open and unlocked to collect prices. Observations are the latest saved trades and can be intraday. An exit between saves can leave an earlier price in history. There is no backfill for missed sessions. Each changed batch creates an encrypted backup in Drive mode. Upgrade every device to 1.7 or later before the first save because older versions cannot read the new price column. Turning off automatic history preserves earlier observations. **CSE market → Save prices** can still save session observations explicitly. To disconnect, choose **Price updates → Use offline mode → Save**.
 
 ### Other sources
 
