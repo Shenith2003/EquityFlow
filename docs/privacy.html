@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="How EquityFlow for Windows handles Google Sign-In, Drive sync, local portfolios, backups and optional integrations.">
+  <meta name="referrer" content="no-referrer">
+  <title>Privacy Policy | EquityFlow</title>
+  <link rel="canonical" href="https://shenith2003.github.io/EquityFlow/privacy.html">
+  <link rel="icon" href="images/equityflow.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="site.css">
+</head>
+<body>
+<header><div class="wrap bar">
+  <a class="brand" href="./"><img src="images/equityflow.svg" width="35" height="35" alt="">EquityFlow</a>
+  <nav aria-label="Primary">
+    <a href="https://github.com/Shenith2003/EquityFlow/blob/main/docs/UserGuide.md">User guide</a>
+    <a href="privacy.html" aria-current="page">Privacy Policy</a>
+    <a href="terms.html">Terms of Service</a>
+  </nav>
+</div></header>
+<main class="document">
+  <p class="eyebrow">EquityFlow for Windows · 2 January 2027</p>
+  <h1>Privacy Policy</h1>
+  <p>EquityFlow is a Windows portfolio ledger maintained by <a href="https://github.com/Shenith2003/EquityFlow">Shenith2003 on GitHub</a>. You choose between a local book and an encrypted book in your own Google Drive. The developer runs no central portfolio database and has no routine access to your book.</p>
+  <h2>Google account and Drive access</h2>
+  <p>Google Sign-In is optional. When you connect, EquityFlow opens Google's sign-in page in your system browser. Google handles your Google password. EquityFlow requests these permissions only for the features below.</p>
+  <ul>
+    <li><strong>OpenID and email.</strong> EquityFlow uses your Google account identifier and verified email address to identify the signed-in account, show it to you and keep each book bound to its owner.</li>
+    <li><strong>Private app data in Google Drive.</strong> EquityFlow checks storage usage and capacity. In its own hidden app folder it lists revision metadata, uploads and downloads encrypted books, restores backups and removes superseded revisions. It does not request general access to Drive files, Gmail or contacts.</li>
+  </ul>
+  <p>The Windows app communicates directly with Google. Google processes connection details and can see file sizes, revision names, timestamps and other technical metadata. Before upload, EquityFlow encrypts the book with AES-256-GCM using a key derived from your passphrase. The passphrase stays on your device. The developer cannot recover it.</p>
+  <h2>Storage and retention</h2>
+  <p>Books may contain trades, balances, settings, notes, audit records, import references and paths to linked files. Linked files stay separate. In cloud mode the active book runs in memory. Windows paging and crash reports are outside the app's control. The Windows profile protects the imported OAuth client, account identifier and saved authorization using DPAPI. Access tokens are used in memory. Keep any original client download private.</p>
+  <p>Drive keeps the current encrypted revision and normally up to 12 previous versions. Cleanup follows successful saves. Conflicts or failed cleanup can leave more versions. There is no fixed time limit. Local mode keeps a separate encrypted database on your PC. Migration retains the local original. Exports, reports and local backups remain wherever you saved them until you remove them.</p>
+  <h2>Sharing and optional services</h2>
+  <p>EquityFlow does not sell Google user data, use it for advertising, or use it to train general-purpose AI models. Its use and transfer of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+  <p>Update checks contact GitHub. Optional price requests contact the provider you configure without sending your holdings. An optional AI provider receives the prompt, selected figures or document text you review and approve for that request. This can include private financial details. Check the provider's terms before sending. These services do not need your Google sign-in tokens or book passphrase.</p>
+  <p>This website has no analytics scripts, forms or advertising. GitHub Pages hosts the site and processes web requests under the <a href="https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement">GitHub Privacy Statement</a>.</p>
+  <h2>Disconnect or remove your data</h2>
+  <ul>
+    <li>In <strong>Cloud &amp; account → Sign out</strong>, EquityFlow removes the local login and attempts to revoke access. You can also remove the connection in your <a href="https://myaccount.google.com/connections">Google Account</a>. Forget login only removes the saved session from that PC.</li>
+    <li>Signing out or uninstalling the app leaves your Drive book in place. Clearing the book starts an empty revision and can retain earlier backups. To erase the cloud history, close EquityFlow on all devices, confirm your Google account, then open <a href="https://drive.google.com/drive/settings">Drive settings</a>. Under <strong>Manage apps</strong> find EquityFlow and choose <strong>Options → Delete hidden app data</strong> if available. This can permanently remove the entire cloud book. See <a href="https://support.google.com/accounts/answer/6374270">Google's storage instructions</a>.</li>
+    <li>Remove local databases, saved configurations, exports, linked files and backups separately on each PC if you no longer need them. Check your recovery copies first. See the <a href="https://github.com/Shenith2003/EquityFlow/blob/main/docs/Storage.md">storage guide</a>.</li>
+  </ul>
+  <h2>Changes and contact</h2>
+  <p>Updates to this policy will appear on this page with a revised date. Changes to the use of Google data will be described in the <a href="https://github.com/Shenith2003/EquityFlow/releases">release notes</a>. For private questions use the support contact on the Google consent screen. For general questions use the <a href="https://github.com/Shenith2003/EquityFlow/issues">public issue tracker</a>. Never post credentials, statements or personal account details there.</p>
+</main>
+<footer><div class="wrap bar">
+  <a class="brand" href="./"><img src="images/equityflow.svg" width="27" height="27" alt="">EquityFlow</a>
+  <nav aria-label="Footer">
+    <a href="privacy.html">Privacy Policy</a>
+    <a href="terms.html">Terms of Service</a>
+    <a href="https://github.com/Shenith2003/EquityFlow/issues">Support</a>
+    <a href="https://github.com/Shenith2003/EquityFlow">GitHub</a>
+  </nav>
+</div></footer>
+</body>
+</html>

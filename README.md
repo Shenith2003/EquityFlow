@@ -13,6 +13,11 @@
   &nbsp; · &nbsp; <a href="docs/UserGuide.md">User guide</a>
   &nbsp; · &nbsp; <a href="docs/GoogleSetup.md">Google setup</a>
 </p>
+<p align="center">
+  <a href="https://shenith2003.github.io/EquityFlow/">Website</a>
+  &nbsp; · &nbsp; <a href="https://shenith2003.github.io/EquityFlow/privacy.html">Privacy Policy</a>
+  &nbsp; · &nbsp; <a href="https://shenith2003.github.io/EquityFlow/terms.html">Terms of Service</a>
+</p>
 
 ![Dark dashboard showing portfolio equity, market value, available cash and investment performance](docs/images/dashboard.png)
 
