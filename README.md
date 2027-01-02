@@ -47,6 +47,7 @@
 | --- | --- |
 | Track positions | Replay fills, settlements, transfers, dividends and corporate actions using weighted average or FIFO. Keep paper portfolios separate. |
 | Check performance | Review historical equity, realized and unrealized results, cash, concentration, returns and drawdown. Missing quotations remain visible. |
+| Follow market prices | [Price updates](docs/Providers.md) reads an authorized HTTPS snapshot or local broker export at intervals from five seconds. Save selected prices or enable scheduled imports. A browser link opens delayed Sri Lankan market quotes. |
 | Update prices offline | Enter a price and timestamp, map an Excel, CSV or TSV file or review a [JSON market snapshot](docs/Providers.md). No live CSE feed is bundled. |
 | Manage records | **Ctrl M** opens search, creation, editing and deletion with validation. Review the effect of a correction or [start an empty book](docs/Reset.md) after verification. |
 | Research and plan | Organize watchlists, alerts, goals and journal entries. Use the [local assistant or optional reviewed model requests](docs/Assistant.md). |

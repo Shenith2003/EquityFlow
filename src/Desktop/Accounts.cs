@@ -88,7 +88,7 @@ public partial class Shell
     FrameworkElement PortfoliosList(bool paper)
     {
         return GridList(paper?"Simulated portfolios":"Portfolio comparisons",book.Portfolios.Where(x=>x.Virtual==paper).Select(p=>{
-            var s=Engine.Calculate(book,vm.AsOf,p.Id,vm.A,vm.Method,p.Virtual);
+            var s=Engine.Calculate(vm.ValuationBook,vm.AsOf,p.Id,vm.A,vm.Method,p.Virtual);
             return new{_=p,p.Name,p.Strategy,s.Cost,s.Cash,s.Equity,s.Realized,s.Profit,Return=Pct(s.ReturnPct)};
         }),x=>PortfolioEdit(x._),270);
     }

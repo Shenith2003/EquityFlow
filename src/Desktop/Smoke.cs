@@ -75,6 +75,8 @@ public partial class Shell
             vm.Load();Go(6);UpdateLayout();
             if(!Favorite("TEST"))throw new InvalidOperationException("Favorite did not persist.");
             if(ManagedRows().Count(x=>x._ is Entry)!=3)throw new InvalidOperationException("Manage records missed ledger entries.");
+            await VerifyPriceUpdates(root);
+            File.AppendAllText(log,"Automatic broker file refresh, exact valuation, stale responses, failure, recovery and disconnect verified\n");
             await VerifyUnlockOptions(root);
             File.AppendAllText(log,"Google passkey guide, Windows Hello opt-in, hidden prompt rejection and PIN fallback verified\n");
             await VerifyDriveUI(root);
@@ -83,6 +85,65 @@ public partial class Shell
             Application.Current.Shutdown(0);
         }catch(Exception e){File.WriteAllText("smoke-error.log",e.ToString());Application.Current.Shutdown(2);}
     }
+    async Task VerifyPriceUpdates(string root)
+    {
+        string path=Path.Combine(root,"synthetic-quotes.csv");
+        var settings=new MarketFeedSettings(FilePath:path,Seconds:5);
+        var at=DateTime.Now.AddSeconds(-5);
+        void Write(int offset,decimal price)=>File.WriteAllText(path,
+            $"Code,Date,Close,Source\r\nTEST,{at.AddSeconds(offset):yyyy-MM-ddTHH:mm:ss.fff},{price},Synthetic only\r\n");
+        async Task WaitUntil(Func<bool> ready)
+        {
+            for(int i=0;i<200 && !ready();i++)await Task.Delay(100);
+            if(!ready())throw new InvalidOperationException("Price timer did not run: "+feedError);
+        }
+        int count=book.Prices.Count;
+        try
+        {
+            Write(0,31.25m);
+            settings.Save(vm.Store);
+            ResetMarket();
+            Go(6);
+            var inspect=Dispatcher.InvokeAsync(()=>{
+                var f=OwnedWindows.OfType<Form>().Single(w=>w.IsVisible);
+                try{
+                    f.UpdateLayout();
+                    var bmp=new RenderTargetBitmap((int)f.ActualWidth,(int)f.ActualHeight,96,96,PixelFormats.Pbgra32);
+                    bmp.Render(f);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
+                    using var output=File.Create(Path.Combine(root,"PriceUpdates.png"));png.Save(output);
+                }finally{f.Close();}
+            },DispatcherPriority.ApplicationIdle);
+            FeedSettings();await inspect;
+            StartMarketTimer();
+            await WaitUntil(()=>!fetching && lastCheck!=null);
+            if(snap.Equity!=3663m+60m*31.25m||vm.LivePrices.Count!=1)throw new InvalidOperationException("Wrong automatic market value.");
+            Write(1,32.125m);
+            await WaitUntil(()=>!fetching && snap.Equity==3663m+60m*32.125m);
+            marketTimer.Stop();
+            vm.AsOf=DateTime.Today.AddDays(-1);vm.Range="Custom";vm.Refresh();
+            if(vm.Prices("TEST").Any(q=>q.Date.Date>vm.AsOf))throw new InvalidOperationException("Today's price leaked into a historical view.");
+            vm.ChangeRange("3M");vm.Refresh();
+            if(vm.Store.Load().Prices.Count!=count)throw new InvalidOperationException("A preview changed price history.");
+            File.WriteAllText(path,"Code,Date,Close\r\nTEST,invalid,0");
+            await FetchAsync(false);
+            if(feedError=="" || snap.Equity!=3663m+60m*32.125m)throw new InvalidOperationException("Invalid prices replaced the last snapshot.");
+            Write(2,33.05m);
+            await FetchAsync(false);
+            if(feedError!=""||snap.Equity!=3663m+60m*33.05m)throw new InvalidOperationException("Price recovery failed.");
+            Write(3,40m);
+            var stale=FetchAsync(false);
+            ResetMarket(new());
+            await stale;
+            if(vm.LivePrices.Count!=0||snap.Equity!=5343m)throw new InvalidOperationException("Disconnected source changed the book.");
+        }
+        finally
+        {
+            marketTimer.Stop();
+            new MarketFeedSettings().Save(vm.Store);
+            ResetMarket(new());
+        }
+    }
+
     async Task VerifyUnlockOptions(string root)
     {
         if(WindowsHello.Supported && await WindowsHello.VerifyAsync(new Window(),"Synthetic hidden window"))

@@ -32,6 +32,7 @@ public partial class Shell
         string period = reportIndex is 0 or 1 or 6 ? $"{Label("As of")} {vm.Day(vm.AsOf)}" : $"{vm.Day(vm.From)} – {vm.Day(vm.AsOf)}";
         string subtitle = $"{vm.Port(vm.P)}   •   {vm.Broker(vm.A)}   •   {period}   •   {vm.Currency}   •   {Label(vm.Method.ToString())}";
         if (code != "") subtitle += "   •   " + code;
+        if (vm.LivePrices.Count > 0) subtitle += "   •   " + L("Includes session prices", "සැසියේ මිල ඇතුළත්ය");
         if (type != "") subtitle += "   •   " + Label(type);
         var holdings = snap.Holdings.Where(h => h.Quantity != 0 && (code == "" || h.Code == code)).OrderBy(h => h.Code).ToList();
         bool InRange(DateTime? d) => d?.Date >= vm.From && d?.Date <= vm.AsOf;

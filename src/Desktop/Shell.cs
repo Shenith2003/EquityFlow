@@ -50,15 +50,16 @@ public partial class Shell : Window
               case Key.L:LockNow();break;case Key.D:Go(0);break;default:e.Handled=false;break;
             }});
         };
-        Loaded+=(_,_)=>{Render();if(!Environment.GetCommandLineArgs().Contains("--smoke")){timer.Start();StartUpdateCheck();}};
+        Loaded+=(_,_)=>{Render();if(!Environment.GetCommandLineArgs().Contains("--smoke")){timer.Start();StartUpdateCheck();StartMarketTimer();}};
         timer.Tick+=(_,_)=>{if(IsEnabled && IsVisible && !SessionLocked && !vm.Store.IsSaving && !vm.Store.HasPendingChanges &&
             !OwnedWindows.Cast<Window>().Any(w=>w.IsVisible)){Guard(BackupTick);if(IsEnabled)BackgroundTasks();}};
-        Closed+=(_,_)=>{timer.Stop();tray?.Dispose();};
+        Closed+=(_,_)=>{timer.Stop();marketTimer.Stop();marketLifetime.Cancel();tray?.Dispose();};
     }
     void Go(int page){vm.Page=page;Render();}
     void Reload(){vm.Load();Render();}
     public void Render()
     {
+        marketRenderPending=false;
         UI.Sinhala=vm.IsSi;Background=B("Canvas");Foreground=B("Ink");
         var frame=new DockPanel();
         var rail=Sidebar();DockPanel.SetDock(rail,Dock.Left);frame.Children.Add(rail);
@@ -67,6 +68,9 @@ public partial class Shell : Window
             var status=DriveBar();DockPanel.SetDock(status,Dock.Top);frame.Children.Add(status);
         }
         var p=Col().Gap(24,20,24,28);
+        if(vm.LivePrices.Count>0 && vm.Page!=6)
+            p.Children.Add(Txt(L("Session prices • Unsaved quotes are included in current valuations. Check timestamps in CSE market.",
+                "සැසියේ මිල • සුරැකී නැති මිල ගණනයට ඇතුළත්. වේලාවන් කොටස් වෙළෙඳපොළ පිටුවෙන් බලන්න."),12,"Warning",true).Gap(bottom:8));
         if(vm.Paper)p.Children.Add(Card(Pair(Txt(L("SIMULATION    •    Paper trading only","අත්හදා බැලීමක් පමණි"),14,"Warning",true),Btn("Exit simulation",()=>{vm.P=book.Portfolios.First(x=>!x.Virtual).Id;Go(0);})),10).Gap(bottom:10));
         var sub=Txt(vm.Day(vm.AsOf)+"    /    "+vm.Currency+"    /    "+(vm.Method==Method.FIFO?"FIFO":L("Weighted average","බරිත සාමාන්‍යය")),12,"Soft").Gap(top:4);
         var tools=Bar();

@@ -157,6 +157,7 @@ public partial class Shell
         },L("Verify & preview","පරීක්ෂා කරන්න"))) return;
         temporary.Clear();
         vm.ChangeRange("3M");
+        ResetMarket();
         vm.Load(true);
         Theme(vm.Get("Theme","System"));
         compact = vm.Get("Compact") == "yes";

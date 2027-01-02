@@ -11,13 +11,12 @@ public partial class Shell
     }
     void BackgroundTasks()
     {
-        if(SessionLocked||!IsEnabled)return;
-        if(retry<DateTime.Now&&int.TryParse(vm.Get("Interval"),out int minutes)&&minutes>0&&
-            (!DateTime.TryParse(vm.Get("LastRefresh"),out var last)||last<DateTime.Now.AddMinutes(-minutes)))Fetch(false);
+        if(SessionLocked||!IsEnabled||fetching)return;
         Guard(()=>CheckAlerts(false));
     }
     void CheckAlerts(bool clicked)
     {
+        // Notifications are durable records, so evaluate them only against saved observations.
         var due=Alerts.Evaluate(book,DateTime.Now,vm.Method,feedError.Length>0,vm.Store.Backups().Select(x=>(DateTime?)x.Date).Max()).ToArray();
         if(due.Length>0){
             vm.Save(due.Cast<Entity>().ToArray());

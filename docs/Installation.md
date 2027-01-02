@@ -16,7 +16,7 @@ rtk proxy artifacts\win-x64\EquityFlow.exe
 
 Choose one launch method. The program allows one normal instance per Windows session. Close it before upgrading. The installer has no ownership of portfolio databases or backup files. Use Windows Installed apps to remove the program. Do not remove the data folder or its key when updating.
 
-To upgrade from 1.0 through 1.3, make a portable backup first, wait for any Drive save to finish, close EquityFlow and run the 1.4.0 MSI as the same Windows user. Check About and confirm the selected account and ledger totals after reopening. You can also use [application updates](Updates.md). [Windows Hello](GoogleSetup.md#windows-hello-and-google-passkeys) is optional on Windows 11. See [installer tests](InstallerTesting.md) for lifecycle checks and signing.
+To upgrade from 1.0 through 1.4, make a portable backup first, wait for any Drive save to finish, close EquityFlow and run the 1.5.0 MSI as the same Windows user. Check About and confirm the selected account and ledger totals after reopening. You can also use [application updates](Updates.md). [Windows Hello](GoogleSetup.md#windows-hello-and-google-passkeys) is optional on Windows 11. See [installer tests](InstallerTesting.md) for lifecycle checks and signing.
 
 Choose [Sign in with Google](GoogleSetup.md) on the welcome screen or select local storage for offline use. Official Windows releases from 1.3.0 include the public desktop app identity. You select your own Google account. Existing local users can migrate from Settings after reviewing the destination and data.
 

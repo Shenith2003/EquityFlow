@@ -20,7 +20,7 @@ The packaging script takes only the public desktop ID and desktop protocol value
 ## Isolated lifecycle test
 
 ```powershell
-rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File tools/TestInstallerLifecycle.ps1 -PreviousPayload artifacts/wizard/baseline-1.3.0
+rtk proxy powershell -NoProfile -ExecutionPolicy Bypass -File tools/TestInstallerLifecycle.ps1 -PreviousPayload artifacts/wizard/baseline-1.4.0
 ```
 
 This command installs, upgrades, repairs and uninstalls a temporary per-user product. Supply a directory with the previous release executable and notices, and publish the new release to the usual output directory first. The test checks the actual versions of both executables. Omitting the previous directory reuses the current executable in both fixtures and tests only installer behavior. The script reads the production WiX recipe, then generates a new upgrade family, component GUID, product codes, registry key, program folder and Start menu shortcut. Windows Installer verifies the compiled package identity before installation.

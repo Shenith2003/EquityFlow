@@ -1,12 +1,14 @@
 # Using EquityFlow
 
-**Windows x64 · 1.4.0** &nbsp; [Google sign-in and recovery](https://github.com/Shenith2003/EquityFlow/blob/main/docs/GoogleSetup.md) · [Installation](https://github.com/Shenith2003/EquityFlow/blob/main/docs/Installation.md)
+**Windows x64 · 1.5.0** &nbsp; [Google sign-in and recovery](https://github.com/Shenith2003/EquityFlow/blob/main/docs/GoogleSetup.md) · [Installation](https://github.com/Shenith2003/EquityFlow/blob/main/docs/Installation.md)
 
 ## සිංහලෙන් ආරම්භ කරමු
 
 GitHub එකෙන් බාගත් නිල installer එක භාවිත කළා නම් පළමු තිරයේ **Sign in with Google** තෝරා බ්‍රවුසරයෙන් ඔබේ ගිණුමට පිවිසෙන්න. Google Cloud project එකක් හෝ JSON ගොනුවක් අවශ්‍ය නැහැ. ඔබේ කළඹ සංකේතනය කිරීමට වෙනම මුරවැකියක් යොදන්න. එය නැති වුවහොත් දත්ත නැවත ලබාගත නොහැක. අන්තර්ජාලය නැතිව වැඩ කිරීමට **Use local mode on this PC** තෝරන්න. පසුව **Settings → Cloud & account → Migrate this book** මගින් දත්ත රැගෙන යා හැකියි. **Backup unconfirmed** පෙන්වන විට වැඩසටහන වසා නොදමා **Sync now** යොදන්න.
 
 **Drive උපස්ථය** සුරකින සෑම වෙනසක් සමඟම ස්වයංක්‍රීයව යාවත්කාලීන වෙනවා. Drive තහවුරු කළ වේලාව බලන්න. සබඳතාව නැති වුණොත් **Keep open** තෝරන්න. යෙදුම නැවත උත්සාහ කරනවා. **Back up & close** තෝරාගත්තොත් උපස්ථය තහවුරු වුණාට පසුව යෙදුම වහනවා. විදුලිය විසන්ධි වුණොත් මතකයේ විතරක් තිබුණු වෙනස නැති විය හැකියි. නැවත විවෘත කරන විට අනතුරු ඇඟවීමක් ලැබුණොත් ගනුදෙනුව නැවත ඇතුළත් කිරීමට පෙර උපස්ථ ඉතිහාසය බලන්න.
+
+**මිල යාවත්කාලීන** සඳහා **CSE market → Price updates** විවෘත කරන්න. ඔබට අවසර ඇති මිල සේවාවක් හෝ යාවත්කාලීන වන CSV, TSV, JSON ගොනුවක් තෝරන්න. **Session prices** මඟින් තත්පර 5කට වරක් පවා පරීක්ෂා කළ හැකියි. එම මිල ඉතිහාසයට තබාගන්න **Save prices** තෝරන්න. දත්ත මූලාශ්‍රයක් නැත්නම් **Delayed CSE prices** මඟින් TradingView හි ප්‍රමාද වූ මිල බ්‍රවුසරයෙන් බලන්න. එයින් කළඹේ මිල වෙනස් වෙන්නේ නැහැ.
 
 **Windows Hello** භාවිතයට Windows 11 හි **Settings → Accounts → Sign-in options** සකසන්න. EquityFlow හි **Settings → App lock** හරහා යෙදුමටත්, **Settings → Cloud & account → Enable Windows Hello for Drive** හරහා කළඹටත් වෙන වෙනම සක්‍රිය කරන්න. දෙවැනි විකල්පය ඔබේ Windows ගිණුම යටතේ මුරවැකියේ ආරක්ෂිත පිටපතක් මේ පරිගණකයේ තබනවා. මුල් මුරවැකිය වෙනම සුරකින්න. Google ගිණුමට පිවිසීම සඳහා **Google passkey help** බලන්න.
 
@@ -35,7 +37,7 @@ Each saved edit is encrypted and checked against Drive. Check **Drive verified**
 
 ### Quick unlock on Windows 11
 
-Set up Windows Hello in Windows **Settings → Accounts → Sign-in options**. In EquityFlow, enable the options you want.
+To check Windows verification first, open **Settings → App lock → Test Windows Hello**. The test leaves both enrollment settings unchanged. Set up Windows Hello in Windows **Settings → Accounts → Sign-in options**. In EquityFlow, enable the options you want.
 
 - **Settings → App lock** lets Windows verify you at startup or after **Ctrl L**. Set or confirm your app PIN first. Keep it as a fallback.
 - **Settings → Cloud & account → Enable Windows Hello for Drive** asks for your existing Drive passphrase and Windows verification. A Windows-protected copy of the passphrase stays on this PC for that account and client. Use only a private Windows profile. Select **Turn off Windows Hello for Drive** to remove the copy. Keep your original passphrase separately.
@@ -81,6 +83,12 @@ Record deposits, withdrawals, fees, interest, tax, opening cash and corrections 
 - A name-change event records the event. Update the company profile separately. A symbol change moves the holding to the successor code. Check the quoted instrument after the event. Complex exchanges and multiple successor issues require manual adjustments.
 
 ## Prices, research and performance
+
+**CSE market → Price updates** can poll a local UTF-8 broker export (CSV, TSV, JSON) or an authorized HTTPS snapshot feed. Use the full share code, Date with an ISO time and Close. Choose **Test without saving**, check the values and timestamps and then save your settings. Data availability and delay depend on your source. **Delayed CSE prices** opens the public TradingView board in your browser and sends no holdings. This board is separate from portfolio valuations.
+
+- **Session prices** updates existing tickers as often as every five seconds while the app is open and unlocked. The app keeps the newest matching quote in memory. Choose **Save prices** to review and store it for history, alerts and backup. Reports and totals can include unsaved prices.
+- **Save snapshots** writes all new observations and notices, including new securities, to the current book. Automatic saving requires at least five minutes between checks. Each new batch is backed up in Drive mode. Only enable saving for a trusted source.
+- Choose **Use offline mode → Save** to disconnect. **Manual refresh** retains the configured source but disables polling. See the [market data guide](https://github.com/Shenith2003/EquityFlow/blob/main/docs/Providers.md) for formats and limits.
 
 Leave **Price feed** unconfigured for offline use. Use **Price** for a single observation or **Import prices** for a table with `Date,Code,Close,Source` headers. Enter dates as `yyyy-MM-dd` and include a time for intraday observations. **Open JSON snapshot** previews a local market file, including any notices. Existing quotes at the same symbol and time are retained. Confirm only after verifying the source and timestamps.
 

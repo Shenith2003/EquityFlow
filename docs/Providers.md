@@ -23,14 +23,31 @@ The following example demonstrates structure with a synthetic instrument. Keep t
 
 Use one currency and local exchange time consistently. An explicit UTC or offset timestamp converts to the computer's local time. The device's time zone therefore affects the trading day shown. Feed submissions require a named source and at least one dated positive price. Missing optional numeric fields remain unavailable. The app rejects future dates, inconsistent price ranges, negative volume and negative capitalization. ASPI and S&P SL20 are recognized benchmark names. A notice uses code, title, date, type, HTTPS url and optional summary.
 
-## Check an authorized feed
+## Automatic price updates
 
-Only set this up when you have an appropriate market data source. The app has no preconfigured live CSE subscription. **Settings → Price feed** accepts a complete HTTPS URL. HTTP is limited to a loopback adapter on the same computer. A token, when required, belongs in the protected bearer field. A stored token cannot silently follow an edited URL.
+Open **CSE market → Price updates** or **Settings → Price feed**. Price polling is off until you configure a source. The app includes no exchange subscription. The [CSE data product list](https://cdn.cse.lk/pdf/CSE_DATAPRODUCTDESCRIPTION.pdf) covers portfolio valuation, real-time and delayed data. Use a source you have permission to use for your purpose. The [Sri Lankan stock board](https://www.tradingview.com/markets/stocks-sri-lanka/market-movers-all-stocks/) opens in your browser when you choose **Delayed CSE prices**. [TradingView lists Colombo data as delayed](https://www.tradingview.com/widget-docs/markets/asia-pacific/). The link sends no holdings and imports no data.
 
-1. Choose **Test without saving** to request one snapshot and inspect the additions. This requires a confirmation, sends no holdings or trades and leaves the stored configuration and price history unchanged.
-2. Choose **Save** to retain your endpoint separately under your Windows profile. With **Automatic updates** set to Off, only **Refresh** initiates a price update. To clear an existing integration choose **Use offline mode** and save.
-3. If enabled, automatic checks require EquityFlow to be open and unlocked. The server request has a 20-second timeout, a 12 MB response limit and no redirects. After failures the retry delay grows from five to ten, twenty, forty and then sixty minutes. Successful refresh resets it. Manual refresh is available during a delay.
-4. Online observations are marked cached. Data imported from a file is marked imported. Provider status is descriptive. Always check the source and timestamp before using a price. An error does not remove existing quotes.
+### Select a source
+
+- **Local file** reads an existing UTF-8 CSV, TSV or JSON snapshot. An authorized broker export or other program must update this file. Use a local disk, a complete timestamp for each change and the exact ticker including share class. Replace complete snapshots atomically. A partial export containing valid rows could look complete. Network shares and file links are rejected.
+- **Authorized feed** accepts an HTTPS URL returning the JSON schema above. HTTP is limited to a loopback adapter on this computer. Put the optional bearer key in its own field. No holdings or trades are included in the request. A saved key cannot silently follow an edited URL. Requests have a 20-second timeout, a 12 MB limit and no redirects.
+
+Example CSV with a synthetic ticker and decimal price
+
+```csv
+Code,Date,Close,Source
+TEST.N0000,2026-01-15T10:45:10,23.125,Synthetic only
+```
+
+Choose **Test without saving** to validate a snapshot, then select an update mode and refresh interval. Checks run when the app is open, unlocked and free of blocking dialogs or pending Drive saves. The displayed check time describes the last successful read in this session. The quote time and provider status describe the source, which may be delayed or closed. A five-second refresh cannot make delayed data real-time. Respect the provider's request limits.
+
+### Choose how prices enter the book
+
+- **Session prices** keeps one newer quote per matching security in memory and recalculates valuations without changing the durable book. Select an interval from five seconds to four hours. Missing or invalid snapshots keep the prior values. A subsequent observation must have a newer source timestamp. Select **Save prices** to review and keep the quotes for alerts, price history and backups. Unsaved quotes can appear in reports, but vanish on disconnect or exit.
+- **Save snapshots** imports new companies, dated observations and notices to the active book. Automatic saving requires an interval of five minutes or longer. Unchanged snapshots cause no price write. Each changed snapshot can trigger a Drive revision. The price service cannot create trades.
+- **Manual refresh** keeps the source for the Refresh button. **Use offline mode → Save** disconnects the source and removes the stored token. Local price configuration is protected with Windows DPAPI and stays outside the book. Previously configured automatic feeds retain their interval and saved mode.
+
+On failure the app keeps prices, shows the error and slows automatic retries. Use **Refresh** to try again. The time shown for the newest source quote can refer to a different ticker. Check each row before using its price.
 
 ## Local and optional external AI
 

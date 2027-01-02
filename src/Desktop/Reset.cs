@@ -88,10 +88,7 @@ public partial class Shell
             reportIndex=0;
             reportSide=reportCode="";
             favoritesOnly=false;
-            feedVersion++;
-            feedError="";
-            failedRefreshes=0;
-            retry=DateTime.MinValue;
+            ResetMarket();
             vm.ChangeRange("3M");
             vm.Load(true);
             Go(0);

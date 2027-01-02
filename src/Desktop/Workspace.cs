@@ -10,6 +10,8 @@ public sealed class Workspace(Store store) : ObservableObject
 {
     public Store Store { get; } = store;
     public Book Data { get; private set; } = null!;
+    internal LivePriceWindow LivePrices { get; } = new();
+    internal Book ValuationBook { get; private set; } = null!;
     public Snapshot Current { get; private set; } = null!;
     public string? P, A;
     public DateTime AsOf = DateTime.Today;
@@ -37,15 +39,15 @@ public sealed class Workspace(Store store) : ObservableObject
     public Security? Company(string? code) => Data.Securities.FirstOrDefault(x=>x.Code==code);
     public string Name(string code) => Company(code)?.Name??code;
     public List<Portfolio> Portfolios => Data.Portfolios.Where(x=>x.Virtual==Paper).ToList();
-    public List<Price> Prices(string code) => Data.Prices.Where(x=>x.Code==code && x.Date.Date<=AsOf).OrderBy(x=>x.Date).ToList();
+    public List<Price> Prices(string code) => ValuationBook.Prices.Where(x=>x.Code==code && x.Date.Date<=AsOf).OrderBy(x=>x.Date).ToList();
     public IEnumerable<Entry> Entries => Data.Entries.Where(e=>(P==null?Data.Portfolios.Any(x=>x.Id==e.PortfolioId&&!x.Virtual):e.PortfolioId==P)
         && (A==null||e.AccountId==A||e.ToAccountId==A)).OrderByDescending(x=>x.Date).ThenByDescending(x=>x.Sequence);
     public IEnumerable<Item> Items(string type) => Data.Items.Where(x=>x.Type==type &&
         (x.PortfolioId=="" || (P==null?Data.Portfolios.Any(p=>p.Id==x.PortfolioId&&!p.Virtual):P==x.PortfolioId))
         && (A==null||x.AccountId==""||A==x.AccountId)).OrderByDescending(x=>x.Priority).ThenByDescending(x=>x.Date);
     public Snapshot Scope(DateTime? date=null,string? p=null,string? a=null,Book? book=null,Method? method=null)
-        => Engine.Calculate(book??Data,date??AsOf,p??P,a??A,method??Method,Paper);
-    public Performance History(DateTime? start=null,DateTime? end=null) => Analytics.Measure(Data,start??From,end??AsOf,P,A,Method,Paper);
+        => Engine.Calculate(book??ValuationBook,date??AsOf,p??P,a??A,method??Method,Paper);
+    public Performance History(DateTime? start=null,DateTime? end=null) => Analytics.Measure(ValuationBook,start??From,end??AsOf,P,A,Method,Paper);
     public void Load(bool startup=false)
     {
         Data=Store.Load();
@@ -57,6 +59,7 @@ public sealed class Workspace(Store store) : ObservableObject
         }
         if(startup)
         {
+            LivePrices.Clear();
             P=Get("Portfolio",Data.Portfolios.First(x=>!x.Virtual).Id);
             A=Get("Account",Data.Accounts[0].Id);
             Page=int.TryParse(Get("Startup"),out var start) && start is >=0 and <=19 ? start:0;
@@ -67,6 +70,7 @@ public sealed class Workspace(Store store) : ObservableObject
     }
     public void Refresh()
     {
+        ValuationBook=LivePrices.View(Data);
         Current=Scope();
         OnPropertyChanged(nameof(Current));
     }
@@ -109,7 +113,7 @@ public sealed class Workspace(Store store) : ObservableObject
     }
     public decimal? Goal(Item g)
     {
-        var snap=Engine.Calculate(Data,AsOf,g.PortfolioId.Length==0?null:g.PortfolioId,null,Method,Paper);
+        var snap=Engine.Calculate(ValuationBook,AsOf,g.PortfolioId.Length==0?null:g.PortfolioId,null,Method,Paper);
         DateTime start=g.Date??DateTime.MinValue;
         return g.Category switch {
             "Contributions"=>snap.NetCapital,
