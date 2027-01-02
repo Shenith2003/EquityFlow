@@ -91,6 +91,7 @@ public partial class Shell
                 Btn(L("Local mode","දේශීය ගබඩාව"),()=>Reopen("Local"))));
             body.Children.Add(Txt(L("Auto backup is on. Every saved change is encrypted and checked against Drive. Keep the app open until Drive confirms it. Local mode uses a separate book.",
                 "ස්වයංක්‍රීය උපස්ථ සක්‍රියයි. සුරකින සෑම වෙනසක්ම සංකේතනය කර Drive වෙතින් තහවුරු කරන තුරු යෙදුම විවෘතව තබන්න. දේශීය කළඹ වෙනම පවතී."),12,"Soft"));
+            if(accountDrive!=null)body.Children.Add(DriveHelloOptions(accountDrive).Gap(top:12));
         }
         body.Children.Add(DriveAccess.PolicyLinks().Gap(top:8));
         return Card(body);
@@ -99,7 +100,9 @@ public partial class Shell
     void Reopen(string mode)
     {
         if(Pending || fetching || backupRunning || vm.Store.IsSaving)throw new InvalidOperationException("Finish syncing or backing up first.");
-        if(!Yes(L("Close this session and reopen EquityFlow? Your current book will stay in its original location.",
+        if(!Yes(mode=="Disconnect" ? L("Sign out and remove this account's saved Drive quick unlock on this PC? Keep your passphrase for next time.",
+            "ඉවත් වී මෙම ගිණුමේ Drive ඉක්මන් පිවිසුම පරිගණකයෙන් ඉවත් කරන්නද? ඔබේ මුරවැකිය සුරකින්න.") :
+            L("Close this session and reopen EquityFlow? Your current book will stay in its original location.",
             "මෙම සැසිය වසා EquityFlow නැවත විවෘත කරන්නද? දැනට ඇති දත්ත එම ස්ථානයේම පවතී.")))return;
         if(mode=="Disconnect" && accountDrive!=null)
         {
@@ -216,7 +219,9 @@ public partial class Shell
             f.Note(L("This version will replace all portfolios. Your previous version remains in Drive history temporarily.",
                 "සියලුම කළඹ මේ පිටපතෙන් ප්‍රතිස්ථාපනය වේ. පෙර පිටපත තාවකාලිකව ඉතිරි වේ."));
             if(!f.Run(()=>Yes(L("Restore the selected version?","මෙම පිටපත ප්‍රතිසාධනය කරන්නද?")),L("Restore","ප්‍රතිසාධනය")))return;
-            vm.Store.RestoreCloudImage(bytes);RefreshCloudView();
+            try{vm.Store.RestoreCloudImage(bytes);}
+            catch(CloudException e)when(e.EditCommitted){RefreshCloudView();throw;}
+            RefreshCloudView();
         }finally{CryptographicOperations.ZeroMemory(bytes);}
     }
     void ClearCloud()
@@ -230,6 +235,8 @@ public partial class Shell
         var pin=vm.Store.HasPin?f.Secret("PIN"):null;
         if(!f.Run(()=>typed.Text==Store.ClearConfirmation && Yes(L("Clear this entire book?","සියලු දත්ත ඉවත් කරන්නද?")),L("Clear book","කළඹ හිස් කරන්න")))return;
         vm.Store.CreateUpdateBackup();
-        vm.Store.ClearDriveBook(typed.Text,pin?.Password??"");RefreshCloudView();
+        try{vm.Store.ClearDriveBook(typed.Text,pin?.Password??"");}
+        catch(CloudException e)when(e.EditCommitted){RefreshCloudView();throw;}
+        RefreshCloudView();
     }
 }

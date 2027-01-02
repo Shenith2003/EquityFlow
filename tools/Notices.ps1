@@ -26,4 +26,18 @@ foreach($runtime in 'microsoft.netcore.app.runtime.win-x64','microsoft.windowsde
     }
 }
 [void]$result.AppendLine((Get-Content installer/Apache-2.0.txt -Raw -Encoding utf8))
+# The Windows SDK is restored as a targeting pack outside the package list.
+# Its two runtime assemblies are bundled in the self-contained executable.
+$sdk = $assets.project.frameworks.PSObject.Properties.Value.downloadDependencies |
+    Where-Object { $_.name -eq 'Microsoft.Windows.SDK.NET.Ref' } | Select-Object -First 1
+if ($sdk.version -notmatch '^\[([0-9.]+),\s*\1\]$') { throw 'Missing resolved Windows SDK targeting pack version.' }
+$sdkVersion = $Matches[1]
+$sdkLicense = 'https://aka.ms/WinSDKLicenseURL'
+$nuspec = Join-Path $packages "microsoft.windows.sdk.net.ref/$sdkVersion/microsoft.windows.sdk.net.ref.nuspec"
+if (Test-Path -LiteralPath $nuspec) {
+    [xml]$sdkXml = Get-Content -LiteralPath $nuspec -Raw -Encoding utf8
+    if ($sdkXml.package.metadata.licenseUrl) { $sdkLicense = $sdkXml.package.metadata.licenseUrl }
+}
+[void]$result.AppendLine("`r`nMicrosoft.Windows.SDK.NET.Ref/$sdkVersion  [$sdkLicense]")
+[void]$result.AppendLine("Microsoft.Windows.SDK.NET.dll and WinRT.Runtime.dll. Copyright Microsoft Corporation. All rights reserved.")
 [IO.File]::WriteAllText((Join-Path $PWD 'artifacts/win-x64/THIRD-PARTY-NOTICES.txt'),$result.ToString())

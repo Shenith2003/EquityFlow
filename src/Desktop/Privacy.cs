@@ -49,10 +49,17 @@ public partial class Shell
 
     bool AskForPin(Window? owner)
     {
-        var form = new Form(owner, L("EquityFlow is locked", "EquityFlow අගුළු දමා ඇත"), 420, 326);
+        var hello = HelloUnlock.ForApp(vm.Store);
+        bool quick = WindowsHello.Supported && hello.Enrolled;
+        var form = new Form(owner, L("EquityFlow is locked", "EquityFlow අගුළු දමා ඇත"), 450, quick ? 386 : 326);
         form.ShowInTaskbar = owner == null;
         form.Icon = Icon;
         form.ResizeMode = ResizeMode.NoResize;
+        if (quick) form.Add(Btn(L("Unlock with Windows Hello", "Windows Hello මඟින් විවෘත කරන්න"), () =>
+        {
+            if (HelloDialogs.Unlock(form, hello, L("Unlock EquityFlow.", "EquityFlow විවෘත කරන්න.")) == "enabled")
+                form.DialogResult = true;
+        }).Gap(bottom: 12));
         form.Note(L("Unlock with your local PIN or password.", "ඔබගේ රහස් අංකය හෝ මුරපදය ඇතුළත් කරන්න."));
         var pin = form.Secret(L("PIN or password", "රහස් අංකය හෝ මුරපදය"));
         var message = Txt("", 13, "Bad");
@@ -98,7 +105,6 @@ public partial class Shell
         }
         SessionLocked = true;
         var windows = Application.Current.Windows.Cast<Window>().Where(x => x.IsVisible).ToArray();
-        var active = windows.LastOrDefault(x => x.IsActive) ?? windows.LastOrDefault() ?? this;
         var roots = windows.Select(w => w.Content).OfType<UIElement>().Where(c => c.Visibility == Visibility.Visible).ToArray();
         // Hiding a modal Window would close its message loop and lose edits. Conceal the content instead.
         foreach (var root in roots) root.SetCurrentValue(VisibilityProperty, Visibility.Hidden);
@@ -107,22 +113,25 @@ public partial class Shell
         {
             try
             {
-                if (AskForPin(active))
+                // Background work can close its progress window at any time.
+                // Only the stable shell may own the lock prompt.
+                if (AskForPin(this))
                 {
                     SessionLocked = false;
                     lastUse = Environment.TickCount64;
                     foreach (var root in roots) root.SetCurrentValue(VisibilityProperty, Visibility.Visible);
+                    if (vm.Store.IsCloud) UpdateBackupStatus();
                     return;
                 }
             }
             catch
             {
-                // Stay masked while the automatic retry timer finishes a pending write.
-                if (!CanLeaveDrive(active))
-                {
-                    Dispatcher.InvokeAsync(Prompt, DispatcherPriority.Background);
-                    return;
-                }
+                // Fail closed. The normal backup check must still run before shutdown.
+            }
+            if (!CanLeaveDrive(this))
+            {
+                Dispatcher.InvokeAsync(Prompt, DispatcherPriority.Background);
+                return;
             }
             Application.Current.Shutdown();
         }
@@ -131,7 +140,8 @@ public partial class Shell
     void PrivacySettings()
     {
         bool enabled = vm.Store.HasPin;
-        var form = new Form(this, L("Application lock", "යෙදුමේ අගුල"), 490, enabled ? 618 : 555);
+        var hello = HelloUnlock.ForApp(vm.Store);
+        var form = new Form(this, L("Application lock", "යෙදුමේ අගුල"), 520, enabled ? 650 : 546);
         form.Note(L("The lock protects your screen on startup and after inactivity. Keep your Windows account private.",
             "යෙදුම ආරම්භයේදී සහ භාවිතා නොකළ විට තිරය අගුළු දමයි."));
         var current = enabled ? form.Secret(L("Current PIN or password", "දැනට ඇති රහස් අංකය හෝ මුරපදය")) : null;
@@ -141,23 +151,51 @@ public partial class Shell
             form.Note(L("Leave both new fields empty to keep your existing PIN.", "පවතින රහස් අංකය තබා ගැනීමට නව කොටු දෙක හිස්ව තබන්න."));
         var delay = form.Choice(L("Lock after inactivity (minutes)", "ස්වයංක්‍රීය අගුල (මිනිත්තු)"),
             ["1", "2", "5", "10", "15", "30", "60", "120"], vm.Get("LockMinutes", "15"));
+        var useHello = new CheckBox {
+            Content = L("Unlock this app with Windows Hello", "Windows Hello මඟින් යෙදුම විවෘත කරන්න"),
+            Foreground = B("Ink"), IsChecked = hello.Enrolled, IsEnabled = WindowsHello.Supported || hello.Enrolled
+        };
+        form.Add(useHello.Gap(bottom: 6));
+        form.Note(L("On Windows 11, use your face, fingerprint or Windows PIN. Keep your app PIN as a fallback.",
+            "Windows 11 හි මුහුණ, ඇඟිලි සලකුණ හෝ Windows PIN භාවිත කළ හැකියි. යෙදුමේ PIN අංකයත් තබාගන්න."));
         if (enabled) form.Footer.Children.Add(Btn(L("Disable lock", "අගුල ඉවත් කරන්න"), () =>
         {
             if (!Yes(L("Remove the PIN and stop automatic locking?", "රහස් අංකය සහ ස්වයංක්‍රීය අගුල ඉවත් කරන්නේද?"))) return;
             vm.Store.SetPin(current!.Password, "");
+            hello.Remove();
             form.DialogResult = true;
         }));
-        if (form.Run(() =>
+        try
         {
-            if (next.Password != confirm.Password) throw new ArgumentException(L("The two new values differ.", "නව අගයන් දෙක සමාන නැත."));
-            if (!enabled && next.Password.Length == 0) throw new ArgumentException(L("Enter a PIN or password.", "රහස් අංකයක් හෝ මුරපදයක් ඇතුළත් කරන්න."));
-            if (enabled && next.Password.Length == 0)
+            if (form.Run(() =>
             {
-                if (!vm.Store.CheckPin(current!.Password)) throw new UnauthorizedAccessException(L("Incorrect current PIN.", "දැනට ඇති රහස් අංකය වැරදියි."));
-            }
-            else vm.Store.SetPin(current?.Password ?? "", next.Password);
-            vm.Set("LockMinutes", (string)delay.SelectedItem);
-            return true;
-        }, L("Save", "සුරකින්න"))) Render();
+                if (next.Password != confirm.Password) throw new ArgumentException(L("The two new values differ.", "නව අගයන් දෙක සමාන නැත."));
+                if (!enabled && next.Password.Length == 0) throw new ArgumentException(L("Enter a PIN or password.", "රහස් අංකයක් හෝ මුරපදයක් ඇතුළත් කරන්න."));
+                if (enabled && next.Password.Length == 0)
+                {
+                    if (!vm.Store.CheckPin(current!.Password)) throw new UnauthorizedAccessException(L("Incorrect current PIN.", "දැනට ඇති රහස් අංකය වැරදියි."));
+                }
+                else vm.Store.SetPin(current?.Password ?? "", next.Password);
+                if (useHello.IsChecked == true && !hello.Enrolled)
+                {
+                    try
+                    {
+                        if (!HelloDialogs.Enable(form, hello, "enabled", L("Enable Windows Hello for the EquityFlow app lock.",
+                            "EquityFlow යෙදුමේ අගුලට Windows Hello සක්‍රිය කරන්න.")))
+                            Info(L("Windows Hello was cancelled. Your app PIN is active.",
+                                "Windows Hello අවලංගු වුණා. යෙදුමේ PIN සක්‍රියයි."));
+                    }
+                    catch (Exception ex)
+                    {
+                        Error(ex.Message + "\n" + L("Your app PIN is active.", "යෙදුමේ PIN සක්‍රියයි."));
+                    }
+                }
+                else if (useHello.IsChecked != true) hello.Remove();
+                if (vm.Get("LockMinutes", "15") != (string)delay.SelectedItem)
+                    vm.Set("LockMinutes", (string)delay.SelectedItem);
+                return true;
+            }, L("Save", "සුරකින්න"))) Render();
+        }
+        finally { current?.Clear(); next.Clear(); confirm.Clear(); }
     }
 }

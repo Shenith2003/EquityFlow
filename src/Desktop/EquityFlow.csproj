@@ -1,13 +1,23 @@
-<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk" TreatAsLocalProperty="RuntimeFrameworkVersion">
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
-    <TargetFramework>net10.0-windows</TargetFramework>
+    <TargetFramework>net10.0-windows10.0.22000.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <UseWPF>true</UseWPF>
     <UseWindowsForms>true</UseWindowsForms>
     <ApplicationIcon>Assets/EquityFlow.ico</ApplicationIcon>
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
   </PropertyGroup>
+  <!-- Keep the publish script's runtime pin on .NET and WPF. WinRT uses
+       Microsoft's separate Windows SDK reference pack version. -->
+  <PropertyGroup Condition="'$(RuntimeFrameworkVersion)' != ''">
+    <EquityFlowRuntimeVersion>$(RuntimeFrameworkVersion)</EquityFlowRuntimeVersion>
+    <RuntimeFrameworkVersion></RuntimeFrameworkVersion>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(EquityFlowRuntimeVersion)' != ''">
+    <FrameworkReference Update="Microsoft.NETCore.App;Microsoft.WindowsDesktop.App" RuntimeFrameworkVersion="$(EquityFlowRuntimeVersion)" />
+  </ItemGroup>
   <ItemGroup>
     <Using Remove="System.Windows.Forms" />
     <Using Remove="System.Drawing" />

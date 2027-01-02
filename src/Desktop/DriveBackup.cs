@@ -8,7 +8,7 @@ public partial class Shell
     DriveInterruption? interruption;
     volatile bool markerFailed;
     TextBlock? backupDetail;
-    bool retryInProgress, showingCloseWarning, refreshAfterRetry, exitingWithoutBackup;
+    bool retryInProgress, showingCloseWarning, refreshDriveView, exitingWithoutBackup;
     DateTime? retryAt;
     int retrySeconds = 5;
 
@@ -103,18 +103,26 @@ public partial class Shell
             }else if(!vm.Store.IsSaving && !vm.Store.BackupConflict){
                 retryAt??=DateTime.UtcNow.AddSeconds(retrySeconds);
             }
+            if(pending && !saving && !retryInProgress){
+                // Rebuild commands that captured the old row before another editor can open.
+                refreshDriveView=true;
+                RefreshPendingView();
+            }
             UpdateBackupStatus();
         });
+    }
+
+    void RefreshPendingView()
+    {
+        if(!refreshDriveView || SessionLocked || vm.Store.IsSaving || !IsVisible)return;
+        refreshDriveView=false;
+        Guard(()=>{vm.Load();Render();});
     }
 
     async void RetryBackupTick(object? sender,EventArgs e)
     {
         if(driveLifetime.IsCancellationRequested || showingCloseWarning || retryInProgress)return;
-        if(refreshAfterRetry && !SessionLocked && IsEnabled && !vm.Store.IsSaving &&
-            !OwnedWindows.Cast<Window>().Any(w=>w.IsVisible)){
-            refreshAfterRetry=false;
-            Guard(()=>{vm.Load();Render();});
-        }
+        RefreshPendingView();
         if(!Pending || vm.Store.IsSaving || vm.Store.BackupConflict || driveChecking)return;
         retryAt??=DateTime.UtcNow.AddSeconds(retrySeconds);
         UpdateBackupStatus();
@@ -131,7 +139,8 @@ public partial class Shell
             limit.CancelAfter(TimeSpan.FromSeconds(45));
             if(await vm.Store.RetryPendingBackupAsync(limit.Token)){
                 retryAt=null;retrySeconds=5;
-                refreshAfterRetry=true;
+                refreshDriveView=true;
+                RefreshPendingView();
             }
         }
         catch(CloudException){

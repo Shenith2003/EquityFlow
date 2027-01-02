@@ -75,12 +75,57 @@ public partial class Shell
             vm.Load();Go(6);UpdateLayout();
             if(!Favorite("TEST"))throw new InvalidOperationException("Favorite did not persist.");
             if(ManagedRows().Count(x=>x._ is Entry)!=3)throw new InvalidOperationException("Manage records missed ledger entries.");
+            await VerifyUnlockOptions(root);
+            File.AppendAllText(log,"Google passkey guide, Windows Hello opt-in, hidden prompt rejection and PIN fallback verified\n");
             await VerifyDriveUI(root);
             File.AppendAllText(log,"Manage records, cloud settings, in-memory save, close warning, automatic retry and back up & close verified\n");
             File.AppendAllText(log,"Simulation and consolidation verified\nPASS\n");
             Application.Current.Shutdown(0);
         }catch(Exception e){File.WriteAllText("smoke-error.log",e.ToString());Application.Current.Shutdown(2);}
     }
+    async Task VerifyUnlockOptions(string root)
+    {
+        if(WindowsHello.Supported && await WindowsHello.VerifyAsync(new Window(),"Synthetic hidden window"))
+            throw new InvalidOperationException("An invisible owner must never authorize access.");
+        void Capture(Form dialog,string name)
+        {
+            dialog.UpdateLayout();
+            var preview=new RenderTargetBitmap((int)dialog.ActualWidth,(int)dialog.ActualHeight,96,96,PixelFormats.Pbgra32);
+            preview.Render(dialog);
+            var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(preview));
+            using var output=File.Create(Path.Combine(root,name+".png"));png.Save(output);
+        }
+        var guide=DriveAccess.PasskeyGuide(this);
+        guide.ContentRendered+=(_,_)=>{try{Capture(guide,"Passkeys");}finally{guide.Close();}};
+        guide.Run();
+        var check=Dispatcher.InvokeAsync(()=>{
+            var form=OwnedWindows.OfType<Form>().Single(w=>w.IsVisible);
+            try{
+                var hello=form.ContentPanel.Children.OfType<CheckBox>().Single();
+                if(hello.IsChecked!=false || hello.IsEnabled!=WindowsHello.Supported)
+                    throw new InvalidOperationException("Incorrect Windows Hello opt-in.");
+                Capture(form,"AppLock");
+            }finally{form.Close();}
+        },DispatcherPriority.ApplicationIdle);
+        PrivacySettings();
+        await check;
+        // The smoke store lives exclusively in a new test folder.
+        string sample=Guid.NewGuid().ToString("N");
+        vm.Store.SetPin("",sample);
+        try{
+            var unlock=Dispatcher.InvokeAsync(()=>{
+                var form=OwnedWindows.OfType<Form>().Single(w=>w.IsVisible);
+                try{
+                    form.Fields.Values.OfType<PasswordBox>().Single().Password=sample;
+                    form.Footer.Children.OfType<Button>().Single(b=>b.IsDefault).Command.Execute(null);
+                }finally{if(form.IsVisible)form.Close();}
+            },DispatcherPriority.ApplicationIdle);
+            bool accepted=AskForPin(this);
+            await unlock;
+            if(!accepted)throw new InvalidOperationException("PIN fallback failed.");
+        }finally{vm.Store.SetPin(sample,"");}
+    }
+
     sealed class SmokeRemote : ICloudRemote
     {
         public string AccountId=>"synthetic-ui-only";
@@ -119,6 +164,7 @@ public partial class Shell
         fake.Offline=true;
         try{model.Save(new Item("Journal","Retry record"));throw new InvalidOperationException("False acknowledgement.");}
         catch(CloudException)when(store.HasPendingChanges){}
+        if(model.Data.Items.Count!=2)throw new InvalidOperationException("The editor retained a stale book.");
         void AttemptClose(string action)
         {
             bool seen=false;

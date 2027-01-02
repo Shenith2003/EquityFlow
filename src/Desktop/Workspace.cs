@@ -22,7 +22,12 @@ public sealed class Workspace(Store store) : ObservableObject
     public string Get(string key, string fallback = "") => Data.Settings.GetValueOrDefault(key, fallback);
     public bool IsSi => Get("Language") == "සිංහල";
     public string T(string en,string si) => IsSi ? si : en;
-    public void Set(string key, string val) { Store.Set(key,val); Data.Settings[key]=val; }
+    public void Set(string key, string val)
+    {
+        try { Store.Set(key,val); }
+        catch (CloudException e) when (e.EditCommitted) { Data.Settings[key]=val; throw; }
+        Data.Settings[key]=val;
+    }
     public string Money(decimal? n) => n?.ToString(Get("Decimals","2")=="4"?"N4":"N2", CultureInfo.InvariantCulture) ?? "N/A";
     public static string Number(decimal? n) => n?.ToString("0.##########",CultureInfo.InvariantCulture)??"N/A";
     public string Day(DateTime? value) => value?.ToString(Get("Format","yyyy-MM-dd"),CultureInfo.InvariantCulture)??"—";
@@ -65,7 +70,14 @@ public sealed class Workspace(Store store) : ObservableObject
         Current=Scope();
         OnPropertyChanged(nameof(Current));
     }
-    public void Save(params Entity[] records) {Store.Save(records);Load();}
+    public void Save(params Entity[] records)
+    {
+        // A failed remote acknowledgement can follow a successful local transaction.
+        // Subsequent previews must already see that edit while Drive retries.
+        try { Store.Save(records); }
+        catch (CloudException e) when (e.EditCommitted) { Load(); throw; }
+        Load();
+    }
     public Book Project(IEnumerable<Entity> records)
     {
         var copy=Store.Load();

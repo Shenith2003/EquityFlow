@@ -71,8 +71,28 @@ internal static class DriveAccess
         links.Inlines.Add(Link(T("Privacy Policy","පෞද්ගලිකත්ව ප්‍රතිපත්තිය"),"privacy.html"));
         links.Inlines.Add(new Run("    •    "));
         links.Inlines.Add(Link(T("Terms of Service","සේවා කොන්දේසි"),"terms.html"));
+        links.Inlines.Add(new Run("    •    "));
+        var help=new Hyperlink(new Run(T("Google passkey help","Google passkey උපදෙස්"))){Foreground=B("Accent")};
+        help.Click+=(_,_)=>Guard(()=>PasskeyHelp(Window.GetWindow(links)));
+        links.Inlines.Add(help);
         return links;
     }
+
+    internal static Form PasskeyGuide(Window? owner)
+    {
+        var form=new Form(owner,T("Sign in with a Google passkey","Google passkey මඟින් පිවිසෙන්න"),545,365);
+        form.Note(T("1. On a device you trust, open your Google Account and create a passkey if you have not set one up.",
+            "1. විශ්වාසදායක උපාංගයකින් ඔබේ Google ගිණුම විවෘත කර තවමත් passkey එකක් නැත්නම් එකක් සාදන්න."));
+        form.Note(T("2. Choose Sign in with Google in EquityFlow. In your browser, choose your account and follow Google's prompt. If offered, choose Try another way → Use a passkey.",
+            "2. EquityFlow හි Google සමඟ පිවිසෙන්න තෝරන්න. බ්‍රවුසරයෙන් ඔබේ ගිණුම තෝරා Google උපදෙස් පිළිපදින්න. තිබේ නම් Try another way → Use a passkey තෝරන්න."));
+        form.Note(T("Google decides which methods are available and may reuse a signed-in session. Your Drive book still needs its own passphrase or Windows Hello.",
+            "පිවිසුම් ක්‍රම තීරණය කරන්නේ Google විසිනි. පෙර පිවිසුමක් භාවිත විය හැකියි. Drive කළඹට එහි මුරවැකිය හෝ Windows Hello තවමත් අවශ්‍යයි."));
+        form.Add(Btn(T("Manage Google passkeys ↗","Google passkey සකසන්න ↗"),()=>
+            Process.Start(new ProcessStartInfo("https://myaccount.google.com/signinoptions/passkeys"){UseShellExecute=true})?.Dispose(),true));
+        return form;
+    }
+
+    static void PasskeyHelp(Window? owner)=>PasskeyGuide(owner).Run();
 
     internal static FrameworkElement ClientOptions(Action refresh,bool preview=false)
     {
@@ -105,14 +125,25 @@ internal static class DriveAccess
 
     internal static CloudSession? UnlockDrive(Window? owner,GoogleDrive drive)
     {
-        var form=new Form(owner,T("Unlock encrypted storage","සංකේතනය කළ ගබඩාව විවෘත කරන්න"),540,515);
+        var hello=HelloUnlock.ForDrive(drive);
+        var form=new Form(owner,T("Unlock encrypted storage","සංකේතනය කළ ගබඩාව විවෘත කරන්න"),540,585);
         form.Add(Txt(drive.Email,16,"Accent",true).Gap(bottom:10));
+        CloudSession? session=null;
+        if(WindowsHello.Supported && hello.Enrolled)
+            form.Add(Btn(T("Unlock with Windows Hello","Windows Hello මඟින් විවෘත කරන්න"),()=>{
+                var value=HelloDialogs.Unlock(form,hello,T("Unlock this EquityFlow Drive book.","EquityFlow Drive කළඹ විවෘත කරන්න."));
+                if(value==null)return;
+                session=new CloudSession(drive,value);
+                form.DialogResult=true;
+            },true).Gap(bottom:12));
+        else if(WindowsHello.Supported)
+            form.Note(T("After opening this book, enable Windows Hello in Settings → Cloud & account for faster access on this PC.",
+                "කළඹ විවෘත කළ පසු සැකසුම් → වලාකුළු ගබඩාව හා ගිණුම වෙතින් Windows Hello සක්‍රිය කළ හැකියි."));
         form.Note(T("Enter your EquityFlow passphrase. For a new account choose at least 12 characters. Use a password manager and keep a separate recovery copy. This is the only key to your data.",
             "EquityFlow මුරවැකිය ඇතුළත් කරන්න. නව ගිණුමකට අවම අක්ෂර 12ක් යොදන්න. මුරවැකිය වෙනම සුරකින්න. එය නොමැතිව දත්ත ආපසු ලබාගත නොහැක."));
         form.Note(T("Never enter your Google password here.","Google ගිණුමේ මුරපදය මෙහි යොදන්න එපා."));
         var password=form.Secret(T("Cloud passphrase","වලාකුළු ගබඩාවේ මුරවැකිය"));
         var repeat=form.Secret(T("Repeat passphrase","මුරවැකිය නැවත යොදන්න"));
-        CloudSession? session=null;
         try{
             if(!form.Run(()=>{
                 if(password.Password!=repeat.Password)throw new CloudException(T("Passphrases do not match.","මුරවැකි නොගැළපේ."));
@@ -166,8 +197,8 @@ internal static class DriveAccess
             if(signedIn&&!switching)options.Children.Add(Btn(T("Use another account","වෙනත් ගිණුමක්"),()=>Open(true)));
             options.Children.Add(Btn(UI.Sinhala?"English":"සිංහල",()=>{UI.Sinhala=Sinhala=!UI.Sinhala;again=true;f.Close();}));
             if(signedIn)options.Children.Add(Btn(T("Forget login","පිවිසුම ඉවත් කරන්න"),()=>{
-                if(!Yes(T("Forget this PC's saved Google login? To revoke access as well, remove EquityFlow in Google Account connections.",
-                    "මේ පරිගණකයේ Google පිවිසුම ඉවත් කරන්නද? Google ගිණුමේ අවසර වෙනම ඉවත් කළ හැකියි.")))return;
+                if(!Yes(T("Forget this PC's saved Google login and its Drive quick unlock? To revoke access as well, remove EquityFlow in Google Account connections.",
+                    "මෙම පරිගණකයේ Google පිවිසුම සහ එහි Drive ඉක්මන් පිවිසුම ඉවත් කරන්නද? Google ගිණුමේ අවසර වෙනම ඉවත් කළ හැකියි.")))return;
                 GoogleDrive.ForgetOnDevice();again=true;f.Close();
             }));
             if(!configured)f.Note(T("This build requires the Google OAuth desktop JSON for your EquityFlow project. Choose Configure Google to import it.",
