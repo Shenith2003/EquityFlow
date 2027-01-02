@@ -4,15 +4,18 @@ namespace EquityFlow;
 public sealed class LivePriceWindow
 {
     readonly Dictionary<string, Price> quotes = new(StringComparer.OrdinalIgnoreCase);
+    bool cseOnly;
     public int Count => quotes.Count;
 
-    public bool Apply(Book saved, MarketBatch batch, bool fromFile)
+    public bool Apply(Book saved, MarketBatch batch, bool fromFile, bool cse = false)
     {
         // Validate even unknown tickers and notices before changing the previous view.
         // An empty book also exposes conflicting duplicate quotes at saved timestamps.
         var changes = AuthorizedFeed.Changes(new Book(), batch, fromFile);
+        bool changed = cse != cseOnly && Clear();
+        cseOnly = cse;
         var savedTimes = SavedTimes(saved);
-        bool changed = Prune(savedTimes);
+        changed |= Prune(savedTimes);
         var status = string.IsNullOrWhiteSpace(batch.Status) ? "Status unknown" : batch.Status.Trim();
         var source = $"Unsaved session • {(fromFile ? "File" : "Feed")} • {batch.Source.Trim()} • {status}";
         foreach (var price in changes.OfType<Price>())
@@ -45,11 +48,14 @@ public sealed class LivePriceWindow
         return true;
     }
 
-    static Dictionary<string, DateTime> SavedTimes(Book saved)
+    Dictionary<string, DateTime> SavedTimes(Book saved)
     {
         // Full ticker equality only. Voting and non-voting lines can share the same root.
         var times = new Dictionary<string, DateTime>(StringComparer.OrdinalIgnoreCase);
-        foreach (var security in saved.Securities) times[security.Code] = DateTime.MinValue;
+        if (cseOnly && saved.Settings.GetValueOrDefault("Currency","LKR") != "LKR") return times;
+        foreach (var security in saved.Securities)
+            if (!cseOnly || string.Equals(security.Exchange, "CSE", StringComparison.OrdinalIgnoreCase))
+                times[security.Code] = DateTime.MinValue;
         foreach (var price in saved.Prices)
             if (times.TryGetValue(price.Code, out var latest) && price.Date > latest)
                 times[price.Code] = price.Date;

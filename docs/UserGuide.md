@@ -1,6 +1,6 @@
 # Using EquityFlow
 
-**Windows x64 · 1.5.0** &nbsp; [Google sign-in and recovery](https://github.com/Shenith2003/EquityFlow/blob/main/docs/GoogleSetup.md) · [Installation](https://github.com/Shenith2003/EquityFlow/blob/main/docs/Installation.md)
+**Windows x64 · 1.6.0** &nbsp; [Google sign-in and recovery](https://github.com/Shenith2003/EquityFlow/blob/main/docs/GoogleSetup.md) · [Installation](https://github.com/Shenith2003/EquityFlow/blob/main/docs/Installation.md)
 
 ## සිංහලෙන් ආරම්භ කරමු
 
@@ -8,7 +8,9 @@ GitHub එකෙන් බාගත් නිල installer එක භාවි�
 
 **Drive උපස්ථය** සුරකින සෑම වෙනසක් සමඟම ස්වයංක්‍රීයව යාවත්කාලීන වෙනවා. Drive තහවුරු කළ වේලාව බලන්න. සබඳතාව නැති වුණොත් **Keep open** තෝරන්න. යෙදුම නැවත උත්සාහ කරනවා. **Back up & close** තෝරාගත්තොත් උපස්ථය තහවුරු වුණාට පසුව යෙදුම වහනවා. විදුලිය විසන්ධි වුණොත් මතකයේ විතරක් තිබුණු වෙනස නැති විය හැකියි. නැවත විවෘත කරන විට අනතුරු ඇඟවීමක් ලැබුණොත් ගනුදෙනුව නැවත ඇතුළත් කිරීමට පෙර උපස්ථ ඉතිහාසය බලන්න.
 
-**මිල යාවත්කාලීන** සඳහා **CSE market → Price updates** විවෘත කරන්න. ඔබට අවසර ඇති මිල සේවාවක් හෝ යාවත්කාලීන වන CSV, TSV, JSON ගොනුවක් තෝරන්න. **Session prices** මඟින් තත්පර 5කට වරක් පවා පරීක්ෂා කළ හැකියි. එම මිල ඉතිහාසයට තබාගන්න **Save prices** තෝරන්න. දත්ත මූලාශ්‍රයක් නැත්නම් **Delayed CSE prices** මඟින් TradingView හි ප්‍රමාද වූ මිල බ්‍රවුසරයෙන් බලන්න. එයින් කළඹේ මිල වෙනස් වෙන්නේ නැහැ.
+**CSE මිල** පුද්ගලික ගණනයට භාවිත කිරීමට ඔබට අවසර ඇත්නම් **Dashboard → Connect CSE → Save** තෝරන්න. යෙදුම විවෘතව හා අගුළු හැර තිබියදී සතියේ දිනවල ශ්‍රී ලංකා වේලාවෙන් 09:00 සිට 16:00 දක්වා මිනිත්තුවකට වරක්ද, අනෙක් වේලාවල පැයකට වරක්ද මිල බලයි. මිල ප්‍රමාද විය හැකි නිසා **Price time** බලන්න. **Unrealized P/L** හි විකුණා නැති කොටස්වල ගාස්තු සහිත පිරිවැයට සාපේක්ෂව ලාභය හෝ අලාභය පෙන්වයි. **Total net profit** සඳහා ලැබුණු ලාභාංශත් ඇතුළත් වේ.
+
+**CSE market → Price updates** මඟින් වෙනත් මිල සේවාවක් හෝ යාවත්කාලීන වන CSV, TSV, JSON ගොනුවක් තෝරන්න. එම මූලාශ්‍ර සඳහා **Session prices** මඟින් තත්පර 5කට වරක් පවා පරීක්ෂා කළ හැකියි. මිල ඉතිහාසයට තබාගන්න **Save prices** තෝරන්න.
 
 **Windows Hello** භාවිතයට Windows 11 හි **Settings → Accounts → Sign-in options** සකසන්න. EquityFlow හි **Settings → App lock** හරහා යෙදුමටත්, **Settings → Cloud & account → Enable Windows Hello for Drive** හරහා කළඹටත් වෙන වෙනම සක්‍රිය කරන්න. දෙවැනි විකල්පය ඔබේ Windows ගිණුම යටතේ මුරවැකියේ ආරක්ෂිත පිටපතක් මේ පරිගණකයේ තබනවා. මුල් මුරවැකිය වෙනම සුරකින්න. Google ගිණුමට පිවිසීම සඳහා **Google passkey help** බලන්න.
 
@@ -84,7 +86,11 @@ Record deposits, withdrawals, fees, interest, tax, opening cash and corrections 
 
 ## Prices, research and performance
 
-**CSE market → Price updates** can poll a local UTF-8 broker export (CSV, TSV, JSON) or an authorized HTTPS snapshot feed. Use the full share code, Date with an ISO time and Close. Choose **Test without saving**, check the values and timestamps and then save your settings. Data availability and delay depend on your source. **Delayed CSE prices** opens the public TradingView board in your browser and sends no holdings. This board is separate from portfolio valuations.
+**Dashboard → Connect CSE → Save** enables the optional CSE public trade summary for an LKR book. Use this source only if authorized. The app checks while unlocked, every minute on weekdays from 09:00 to 16:00 Sri Lanka time and hourly outside that window. Quotes can be delayed. **Price time** shows the observation in PC time. **Checked** shows the last successful request. Your securities stay on this PC during the request. The session quotes disappear on exit unless you choose to save them. To disconnect, choose **Price updates → Use offline mode → Save**.
+
+**Dashboard → Unrealized P/L** compares each position's market value with its remaining cost including fees. The signed percentage uses that cost as its base. Total net profit includes dividends and realized results. Missing prices produce N/A. Earlier observations show their dates. Use **Refresh** to check again.
+
+**CSE market → Price updates** can also poll a local UTF-8 broker export (CSV, TSV, JSON) or an authorized HTTPS snapshot feed. Use the full share code, Date with an ISO time and Close. Choose **Test without saving**, check the values and timestamps and then save your settings. Data availability and delay depend on your source. **Delayed CSE prices** opens the public TradingView board in your browser and sends no holdings. This board is separate from portfolio valuations.
 
 - **Session prices** updates existing tickers as often as every five seconds while the app is open and unlocked. The app keeps the newest matching quote in memory. Choose **Save prices** to review and store it for history, alerts and backup. Reports and totals can include unsaved prices.
 - **Save snapshots** writes all new observations and notices, including new securities, to the current book. Automatic saving requires at least five minutes between checks. Each new batch is backed up in Drive mode. Only enable saving for a trusted source.

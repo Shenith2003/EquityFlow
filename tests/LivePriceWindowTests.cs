@@ -19,6 +19,19 @@ public sealed class LivePriceWindowTests
     static MarketBatch Batch(params Quote[] prices) => new("Test provider", "Delayed", [.. prices]);
 
     [Fact]
+    public void CseSessionDoesNotRepriceOtherExchangesOrCurrencies()
+    {
+        saved.Securities[1] = saved.Securities[1] with { Exchange="Elsewhere" };
+        var batch = Batch(new Quote(Code, At, 12m), new Quote(Other, At, 19m));
+        Assert.True(window.Apply(saved, batch, false, cse:true));
+        Assert.Equal(Code, Assert.Single(window.View(saved).Prices.Skip(1)).Code);
+        saved.Settings["Currency"]="USD";
+        Assert.Same(saved, window.View(saved));
+        Assert.False(window.Apply(saved, batch, false, cse:true));
+        Assert.Equal(0,window.Count);
+    }
+
+    [Fact]
     public void ExactShareClassesOnlyAndNoChangesToSavedRows()
     {
         Assert.Same(saved, window.View(saved));

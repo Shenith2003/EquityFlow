@@ -10,7 +10,12 @@ public partial class Shell
         Setting("Date format",Pick(["yyyy-MM-dd","dd/MM/yyyy","dd MMM yyyy"],vm.Get("Format","yyyy-MM-dd"),175,s=>{vm.Set("Format",s);Render();}));
         Setting("Decimal places",Pick(["2","4"],vm.Get("Decimals","2"),175,s=>{vm.Set("Decimals",s);Render();}));
         Setting("Base currency",Pick(["LKR","USD","EUR","GBP","INR"],vm.Currency,175,s=>{
-            if(Yes("Currency is a display label for a single-currency book. No conversion is performed. Relabel every portfolio?"))vm.Set("Currency",s);Render();
+            if(Yes("Currency is a display label for a single-currency book. No conversion is performed. Relabel every portfolio?")){
+                vm.Set("Currency",s);
+                if(PriceSource.Cse)ResetMarket(PriceSource);
+                vm.Refresh();
+            }
+            Render();
         }));
         Setting("Notifications",Pick(["In app","Desktop"],vm.Get("Notifications","In app"),175,s=>vm.Set("Notifications",s)));
         var behavior=Col(H("Accounting & startup"));
@@ -53,7 +58,7 @@ public partial class Shell
     void Widgets()
     {
         var f=new Form(this,"Dashboard widgets",411,520);
-        string[] widgets=["History","Returns","Allocation","Activity","Planning"];
+        string[] widgets=["Holdings","History","Returns","Allocation","Activity","Planning"];
         foreach(var w in widgets)f.Choice(w,["On","Off"],ShowWidget(w)?"On":"Off");
         f.Run(()=>{foreach(var w in widgets)vm.Set("Widget."+w,f.S(w).ToLowerInvariant());return true;});
     }

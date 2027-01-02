@@ -12,6 +12,26 @@ public sealed class MarketFeedSettingsTests : IDisposable
     public void Dispose() => root.Delete(true);
 
     [Fact]
+    public void CseIsDeviceOnlyAndCannotCarryCredentialsOrWriteSnapshots()
+    {
+        using var store = Open();
+        store.SetSecret("MarketFeedV2", """{"Url":"","Token":"","FilePath":"","Seconds":0,"Preview":true}""");
+        Assert.False(MarketFeedSettings.Read(store, "Off").Enabled);
+        new MarketFeedSettings(Url,Token,Seconds:15).Save(store);
+        var cse = new MarketFeedSettings(Seconds:60, Cse:true);
+        cse.Save(store);
+        Assert.True(cse.Enabled);
+        Assert.Empty(store.Load().Settings);
+        Assert.DoesNotContain(Token,store.GetSecret("MarketFeedV2"));
+        foreach (var invalid in new[] { cse with { Url=Url }, cse with { FilePath=PriceFile },
+            cse with { Token=Token }, cse with { Seconds=5 }, cse with { Seconds=300, Preview=false } })
+            Assert.Throws<ArgumentException>(() => invalid.Save(store));
+        Assert.Equal(cse,MarketFeedSettings.Read(store,"Off"));
+        new MarketFeedSettings().Save(store);
+        Assert.False(MarketFeedSettings.Read(store,"Off").Enabled);
+    }
+
+    [Fact]
     public void DeviceOnlySettingsRoundTripThroughOneProtectedFile()
     {
         var settings = new MarketFeedSettings(Url, Token, Seconds: 15);

@@ -119,7 +119,7 @@ public sealed class ReleaseTests
     {
         var path=Environment.GetEnvironmentVariable("EQUITYFLOW_MSI_TEST");
         if(string.IsNullOrEmpty(path))return;
-        var version=Version.Parse(Environment.GetEnvironmentVariable("EQUITYFLOW_MSI_VERSION")??"1.5.0");
+        var version=Version.Parse(Environment.GetEnvironmentVariable("EQUITYFLOW_MSI_VERSION")??"1.6.0");
         AppRelease release;
         using(var file=File.OpenRead(path))
             release=new(version,file.Length,Convert.ToHexString(SHA256.HashData(file)));

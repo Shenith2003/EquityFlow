@@ -30,7 +30,7 @@ public partial class Shell
         }
     }
 
-    static IMarketProvider Provider(MarketFeedSettings source)=>source.FilePath!=""?
+    static IMarketProvider Provider(MarketFeedSettings source)=>source.Cse?new CseTradeSummary():source.FilePath!=""?
         new LocalMarketFeed(source.FilePath):new AuthorizedFeed(AuthorizedFeed.Address(source.Url),source.Token);
     string IntervalLabel(int seconds)=>seconds switch{
         0=>L("Manual refresh","අතින් යාවත්කාලීන කිරීම"),
@@ -41,13 +41,23 @@ public partial class Shell
     static void OpenMarketBoard()=>Process.Start(new ProcessStartInfo(
         "https://www.tradingview.com/markets/stocks-sri-lanka/market-movers-all-stocks/"){UseShellExecute=true})?.Dispose();
 
-    void FeedSettings()
+    void FeedSettings()=>FeedSettings(false);
+    void FeedSettings(bool selectCse)
     {
         var old=PriceSource;
         var f=new Form(this,L("Price updates on this PC","මෙම පරිගණකයේ මිල යාවත්කාලීන"),600,658);
         var sources=new[]{L("Offline • manual prices","Offline • අතින් මිල"),L("Local file • CSV, TSV, JSON","දේශීය ගොනුව • CSV, TSV, JSON"),
-            L("Authorized feed • HTTPS","අවසර ඇති මිල සේවාව • HTTPS")};
-        var choice=f.Field(L("Data source","දත්ත මූලාශ්‍රය"),Pick(sources,sources[old.FilePath!=""?1:old.Enabled?2:0],localize:false));
+            L("Authorized feed • HTTPS","අවසර ඇති මිල සේවාව • HTTPS"),
+            L("CSE • public trade summary (LKR)","CSE • පොදු ගනුදෙනු සාරාංශය (LKR)")};
+        var choice=f.Field(L("Data source","දත්ත මූලාශ්‍රය"),Pick(sources,sources[selectCse||old.Cse?3:old.FilePath!=""?1:old.Enabled?2:0],localize:false));
+        var cse=Col(Txt(L("Automatic CSE prices","ස්වයංක්‍රීය CSE මිල"),16,"Ink",true),
+            Txt(L("EquityFlow reads the trade summary at www.cse.lk and matches your full tickers on this PC. No API key, holdings or account details are sent.",
+            "EquityFlow විසින් www.cse.lk වෙතින් ගනුදෙනු සාරාංශය ලබාගෙන මෙම PC එකේදී සම්පූර්ණ කොටස් සංකේත සසඳයි. යතුරු, කොටස් නම් හෝ ගිණුම් විස්තර යවන්නේ නැහැ."),13,"Soft").Gap(top:10),
+            Txt(L("Checks on opening, every minute on weekdays from 09:00 to 16:00 Sri Lanka time, and hourly otherwise while unlocked. Quotes stay in memory unless you save them.",
+            "යෙදුම විවෘත කළ විට සහ අගුළු හැර ඇති විට ශ්‍රී ලංකා වේලාවෙන් සතියේ දිනවල 09:00 සිට 16:00 දක්වා මිනිත්තුවකට වරක්ද, අනෙක් වේලාවල පැයකට වරක්ද මිල බලයි. ඔබ සුරකින තුරු මිල මතකයේ පමණයි."),13,"Soft").Gap(top:10),
+            Txt(L("This public source can change or be delayed. Check each trade time. Only enable it if you have permission to use these prices for personal portfolio calculations.",
+            "මෙම පොදු සේවාව වෙනස් වීමට හෝ මිල ප්‍රමාද වීමට හැකියි. ගනුදෙනු වේලාව බලන්න. පුද්ගලික කළඹ ගණනයට මේ මිල භාවිත කිරීමට ඔබට අවසර ඇත්නම් පමණක් සක්‍රිය කරන්න."),13,"Warning").Gap(top:10));
+        f.Add(cse.Gap(top:8,bottom:15));
         var offline=Col(Txt(L("Import files or enter prices manually. For a delayed overview without a feed, open the Sri Lankan market on TradingView in your browser. This link sends no portfolio data.",
             "අතින් හෝ ගොනුවකින් මිල දෙන්න. බ්‍රවුසරයෙන් TradingView හි ප්‍රමාද වූ මිල බලන්න. කළඹේ දත්ත යවන්නේ නැහැ."),13,"Soft").Gap(bottom:10),
             Bar(Btn(L("View delayed CSE prices ↗","ප්‍රමාද වූ CSE මිල බලන්න ↗"),OpenMarketBoard)));
@@ -77,6 +87,10 @@ public partial class Shell
         f.Add(controls.Gap(top:12,bottom:14));
         MarketFeedSettings Candidate(){
             if(choice.SelectedIndex==0)return new();
+            if(choice.SelectedIndex==3){
+                if(vm.Currency!="LKR")throw new ArgumentException(L("CSE prices require an LKR book.","CSE මිල සඳහා LKR කළඹක් අවශ්‍යයි."));
+                return new(Seconds:60,Cse:true);
+            }
             int seconds=intervals[cadence.SelectedIndex];
             bool preview=mode.SelectedIndex==0;
             if(!preview && seconds is >0 and <300)
@@ -103,7 +117,9 @@ public partial class Shell
             offline.Visibility=choice.SelectedIndex==0?Visibility.Visible:Visibility.Collapsed;
             local.Visibility=choice.SelectedIndex==1?Visibility.Visible:Visibility.Collapsed;
             online.Visibility=choice.SelectedIndex==2?Visibility.Visible:Visibility.Collapsed;
-            controls.Visibility=actions.Visibility=choice.SelectedIndex==0?Visibility.Collapsed:Visibility.Visible;
+            cse.Visibility=choice.SelectedIndex==3?Visibility.Visible:Visibility.Collapsed;
+            controls.Visibility=choice.SelectedIndex is 1 or 2?Visibility.Visible:Visibility.Collapsed;
+            actions.Visibility=choice.SelectedIndex==0?Visibility.Collapsed:Visibility.Visible;
             if(mode.SelectedIndex==1&&cadence.SelectedIndex is >0 and <5)cadence.SelectedIndex=5;
             note.Text=mode.SelectedIndex==0?
                 L("Prices update valuations while open and unlocked. Use Save prices for history and alerts. Check provider limits and delays.",
@@ -153,17 +169,25 @@ public partial class Shell
             marketRenderPending=true;
         }
         if(marketRenderPending && !fetching && CanReadMarket())Guard(RenderMarketChange);
-        if(fetching || DateTime.UtcNow<nextCheck || !CanReadMarket() || !PriceSource.Enabled || PriceSource.Seconds<=0)return;
+        if(fetching || DateTime.UtcNow<nextCheck || !CanReadMarket() || !PriceSource.Enabled || PriceSource.Seconds<=0 ||
+            PriceSource.Cse && vm.Currency!="LKR")return;
         _=FetchAsync(false);
     }
     string MarketStatus()
     {
         var source=PriceSource;
         if(!source.Enabled)return L("Offline • Manual and imported prices","Offline • අතින් සහ ගොනුවලින් ලබාගත් මිල");
-        string state=(source.FilePath==""?L("Feed","සේවාව"):L("File","ගොනුව"))+" • "+IntervalLabel(source.Seconds)+
-            (source.Preview?L($" • {vm.LivePrices.Count} session prices",$" • සැසියේ මිල {vm.LivePrices.Count}"):L(" • Saved snapshots"," • සුරැකි පිටපත්"));
-        if(lastCheck!=null)state+="   •   "+L("Checked ","පරීක්ෂාව ")+lastCheck.Value.ToString("HH:mm:ss")+
-            "\n"+lastSource+"   •   "+L("Newest source quote ","මූලාශ්‍රයේ නවතම මිල ")+newestQuote?.ToString("yyyy-MM-dd HH:mm:ss");
+        if(source.Cse && vm.Currency!="LKR")return L("CSE paused • Requires LKR","CSE නවත්වා ඇත • LKR අවශ්‍යයි");
+        string state=source.Cse?
+            L("CSE trade summary • Delay unknown","CSE ගනුදෙනු සාරාංශය • ප්‍රමාදය නොදනී")+"   •   "+
+                (CsePolling.NextSeconds(DateTimeOffset.UtcNow)==60?IntervalLabel(60):L("Off-hours checks","අඩු වාර ගණනකින් පරීක්ෂා කෙරේ")):
+            (source.FilePath==""?L("Feed","සේවාව"):L("File","ගොනුව"))+" • "+IntervalLabel(source.Seconds);
+        if(lastCheck!=null)state+="   •   "+L("Checked ","පරීක්ෂාව ")+lastCheck.Value.ToString("yyyy-MM-dd HH:mm:ss");
+        if(vm.Page==6){
+            state+=source.Preview?L($" • {vm.LivePrices.Count} session prices",$" • සැසියේ මිල {vm.LivePrices.Count}"):L(" • Saved snapshots"," • සුරැකි පිටපත්");
+            if(lastCheck!=null)state+="\n"+lastSource+"   •   "+L("Newest source quote ","මූලාශ්‍රයේ නවතම මිල ")+newestQuote?.ToString("yyyy-MM-dd HH:mm:ss");
+        }else if(lastCheck!=null && !source.Cse)state+="   •   "+lastSource;
+        if(fetching)state+=L("   •   Checking…","   •   පරීක්ෂා කරමින්…");
         if(vm.AsOf!=DateTime.Today)state+="   •   "+L("Viewing historical prices","පැරණි මිල පෙන්වයි");
         if(failedRefreshes>0 && source.Seconds>0)state+="   •   "+L("Retry after ","නැවත උත්සාහය ")+nextCheck.ToLocalTime().ToString("HH:mm:ss");
         return state;
@@ -179,11 +203,13 @@ public partial class Shell
     {
         if(fetching)return;
         if(!PriceSource.Enabled){if(manual)FeedSettings();return;}
+        if(PriceSource.Cse && vm.Currency!="LKR"){if(manual)Info(MarketStatus());return;}
         if(!CanReadMarket()){
             if(manual)Info(L("Finish the current sync or update first.","දැනට සිදුවන යාවත්කාලීනය අවසන් වන තුරු රැඳෙන්න."));
             return;
         }
         fetching=true;
+        ShowPriceStatus();
         int version=feedVersion;
         var original=book;
         var source=PriceSource;
@@ -196,7 +222,7 @@ public partial class Shell
             if(!CanReadMarket()||version!=feedVersion||!ReferenceEquals(book,original))return;
             bool changed;
             if(source.Preview){
-                changed=vm.LivePrices.Apply(original,batch,fromFile);
+                changed=vm.LivePrices.Apply(original,batch,fromFile,source.Cse);
                 if(changed)vm.Refresh();
             }else{
                 changed=records.Length>0;
@@ -210,7 +236,7 @@ public partial class Shell
                 if(changed && vm.Page is 0 or 1 or 3 or 6 or 7 or 10 or 11 or 12 or 15 or 16)
                     RenderMarketChange();
                 if(changed && !source.Preview)Guard(()=>CheckAlerts(false));
-                if(manual && !changed)Info(L("No newer matching prices. Check the full ticker and source time.",
+                if(manual && !changed && vm.Page!=0)Info(L("No newer matching prices. Check the full ticker and source time.",
                     "ගැළපෙන අලුත් මිල නැහැ. සම්පූර්ණ සංකේතය සහ වේලාව පරීක්ෂා කරන්න."));
             }
         }catch(Exception e){
@@ -223,7 +249,7 @@ public partial class Shell
             fetching=false;
             if(manual)Mouse.OverrideCursor=null;
             if(version==feedVersion && IsVisible){
-                int seconds=source.Seconds;
+                int seconds=source.Cse?CsePolling.NextSeconds(DateTimeOffset.UtcNow):source.Seconds;
                 if(failedRefreshes>0)seconds=source.Preview?
                     Math.Max(seconds,Math.Min(300,Math.Max(5,seconds)*(1<<Math.Min(failedRefreshes,6)))):
                     Math.Max(seconds,(int)(AuthorizedFeed.NextRetry(DateTime.UnixEpoch,failedRefreshes)-DateTime.UnixEpoch).TotalSeconds);

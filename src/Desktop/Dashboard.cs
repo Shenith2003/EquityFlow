@@ -105,6 +105,7 @@ public partial class Shell
                 Step("\uE9D2",L("Market prices","වෙළෙඳපොළ මිල"),L("Add dated prices for the companies you own or follow.","සමාගම් සඳහා දින සහිත මිල ගණන් එක් කරන්න."),PageName(6),()=>Go(6))));
             return area;
         }
+        if(active>0 && ShowWidget("Holdings"))area.Children.Add(HoldingPrices().Gap(bottom:15));
         if(snap.Warnings.Count>0)area.Children.Add(Card(Pair(Col(Txt(L("Check your balances and prices","ශේෂ සහ මිල පරීක්ෂා කරන්න"),14,"Warning",true),Txt(string.Join("\n",snap.Warnings.Take(3).Select(Message)),12,"Soft").Gap(top:5)),Btn("Review market",()=>Go(6))),13).Gap(bottom:15));
         var history=vm.History();
         if(ShowWidget("History"))area.Children.Add(Split(Timeline(history),Figures(L("Cash overview","මුදල් සාරාංශය"),

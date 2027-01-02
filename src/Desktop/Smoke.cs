@@ -81,6 +81,8 @@ public partial class Shell
             File.AppendAllText(log,"Google passkey guide, Windows Hello opt-in, hidden prompt rejection and PIN fallback verified\n");
             await VerifyDriveUI(root);
             File.AppendAllText(log,"Manage records, cloud settings, in-memory save, close warning, automatic retry and back up & close verified\n");
+            await VerifyHoldingsPanel(root);
+            File.AppendAllText(log,"Five holdings, CSE selection, timestamps, missing quote and signed stock and net results verified\n");
             File.AppendAllText(log,"Simulation and consolidation verified\nPASS\n");
             Application.Current.Shutdown(0);
         }catch(Exception e){File.WriteAllText("smoke-error.log",e.ToString());Application.Current.Shutdown(2);}
@@ -114,11 +116,14 @@ public partial class Shell
                 }finally{f.Close();}
             },DispatcherPriority.ApplicationIdle);
             FeedSettings();await inspect;
+            Go(0);
             StartMarketTimer();
             await WaitUntil(()=>!fetching && lastCheck!=null);
             if(snap.Equity!=3663m+60m*31.25m||vm.LivePrices.Count!=1)throw new InvalidOperationException("Wrong automatic market value.");
+            CheckDashboard("+360.00","+538.00");
             Write(1,32.125m);
             await WaitUntil(()=>!fetching && snap.Equity==3663m+60m*32.125m);
+            CheckDashboard("+412.50","+590.50");
             marketTimer.Stop();
             vm.AsOf=DateTime.Today.AddDays(-1);vm.Range="Custom";vm.Refresh();
             if(vm.Prices("TEST").Any(q=>q.Date.Date>vm.AsOf))throw new InvalidOperationException("Today's price leaked into a historical view.");
@@ -127,6 +132,7 @@ public partial class Shell
             File.WriteAllText(path,"Code,Date,Close\r\nTEST,invalid,0");
             await FetchAsync(false);
             if(feedError=="" || snap.Equity!=3663m+60m*32.125m)throw new InvalidOperationException("Invalid prices replaced the last snapshot.");
+            if(marketLabel==null||!marketLabel.Text.Contains("Last prices retained."))throw new InvalidOperationException("Missing dashboard feed warning.");
             Write(2,33.05m);
             await FetchAsync(false);
             if(feedError!=""||snap.Equity!=3663m+60m*33.05m)throw new InvalidOperationException("Price recovery failed.");
@@ -142,6 +148,58 @@ public partial class Shell
             new MarketFeedSettings().Save(vm.Store);
             ResetMarket(new());
         }
+    }
+
+    void CheckDashboard(params string[] captions)
+    {
+        UpdateLayout();
+        var labels=Descendants(this).OfType<TextBlock>().Select(x=>x.Text).ToHashSet();
+        foreach(string caption in captions)
+            if(!labels.Contains(caption))throw new InvalidOperationException("Dashboard missing: "+caption);
+    }
+
+    async Task VerifyHoldingsPanel(string root)
+    {
+        var modal=Dispatcher.InvokeAsync(()=>{
+            var form=OwnedWindows.OfType<Form>().Single(w=>w.IsVisible);
+            try{
+                if(form.Fields["Data source"] is not ComboBox {SelectedIndex:3} ||
+                    !Descendants(form).OfType<TextBlock>().Any(t=>t.IsVisible&&t.Text.Contains("www.cse.lk")))
+                    throw new InvalidOperationException("Missing CSE opt-in.");
+            }finally{form.Close();}
+        },DispatcherPriority.ApplicationIdle);
+        FeedSettings(true);
+        await modal;
+        if(PriceSource.Enabled)throw new InvalidOperationException("Cancelled CSE selection persisted.");
+        var sample=new Portfolio("Sample portfolio");
+        vm.Save(sample);
+        vm.P=sample.Id;
+        var now=DateTime.Today;
+        var entry=new Entry{PortfolioId=sample.Id,AccountId=vm.A!,Kind=Kind.Deposit,Date=now.AddDays(-40),Amount=10000m};
+        vm.Save(entry);
+        string[] codes=["DEMO.N0000","DEMO.X0000","MOCK.N0000","SYN.N0000","TEST2.N0000"];
+        decimal[] values=[29.75m,19m,24.50m,28.25m,21m];
+        for(int i=0;i<codes.Length;i++)
+            vm.Save(new Security(codes[i],"Sample company"),new Entry{PortfolioId=sample.Id,AccountId=vm.A!,Kind=Kind.Buy,
+                Code=codes[i],Date=now.AddDays(-10),Quantity=50,Price=25,Fee=10});
+        vm.Save(new Entry{PortfolioId=sample.Id,AccountId=vm.A!,Kind=Kind.Dividend,Code=codes[1],Date=now.AddDays(-3),
+            State=State.Received,ToBank=true,Amount=40});
+        var stamp=new DateTimeOffset(now.AddDays(-1).AddHours(14)).ToUnixTimeMilliseconds();
+        ResetMarket(new(Seconds:60,Cse:true));
+        foreach(int count in new[]{4,5}){
+            var payload=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new{
+                reqTradeSummery=codes.Take(count).Select((code,i)=>new{symbol=code,price=values[i],lastTradedTime=stamp+i*1000})});
+            vm.LivePrices.Apply(book,CseTradeSummary.Parse(payload),false,true);
+            vm.Refresh();
+            Theme("Dark");
+            Go(0);
+            await Dispatcher.InvokeAsync(()=>{},DispatcherPriority.ApplicationIdle);
+            if(count==4)CheckDashboard("4/5 priced","No price","N/A");
+            else CheckDashboard("5/5 priced","-175.00","-135.00","14:00:04","+227.50","-310.00");
+        }
+        var bmp=new RenderTargetBitmap((int)ActualWidth,(int)ActualHeight,96,96,PixelFormats.Pbgra32);
+        bmp.Render(this);var png=new PngBitmapEncoder();png.Frames.Add(BitmapFrame.Create(bmp));
+        using var output=File.Create(Path.Combine(root,"Holdings.png"));png.Save(output);
     }
 
     async Task VerifyUnlockOptions(string root)
