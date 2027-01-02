@@ -52,7 +52,7 @@
 | Recovery | Password-protected portable backups | Review previous revisions or export an encrypted archive. Preserve your passphrase. |
 | Getting help | [Local recovery](docs/Storage.md) | [Migration, conflicts and recovery](docs/GoogleSetup.md) |
 
-**Cloud verification** uses simulated Google responses and synthetic ledgers. A live sign-in and Drive round trip require an authorized test account. Linked documents stay separate. No paid backend is required.
+**Cloud verification** includes automated tests with simulated Google responses and a [live check with an authorized test account](docs/GoogleSetup.md#verification-limits). EquityFlow 1.2.0 signed in, uploaded an encrypted test file and verified it in a second session on the same PC. Linked documents stay separate. No paid backend is required.
 
 **F11** toggles full screen. **Esc** restores the previous window. **Ctrl K** searches and **Ctrl L** locks the app. Check for [updates](docs/Updates.md) under Settings. The app asks before installing.
 
