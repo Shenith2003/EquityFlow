@@ -8,31 +8,81 @@ public sealed partial class Store
     {
         if(IsSaving || HasPendingChanges || SyncError!="")throw new CloudException("Use Sync now before making another change.");
     }
+
+    async Task SaveImageAsync(byte[] bytes,CancellationToken ct)
+    {
+        try
+        {
+            using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromMinutes(3));
+            await Cloud!.SaveAsync(bytes,timeout.Token).ConfigureAwait(false);
+        }
+        finally{CryptographicOperations.ZeroMemory(bytes);}
+    }
+
+    void Confirmed()
+    {
+        syncError="";
+        backupConflict=false;
+        dirty=false;
+    }
+
+    CloudException RecordFailure(Exception error,bool editCommitted=false)
+    {
+        if(error is CloudConflictException)backupConflict=true;
+        syncError=SafeCloudMessage(error);
+        string prefix=dirty?"Save unconfirmed. The edit remains in memory. ":"";
+        return new CloudException(prefix+syncError,error){EditCommitted=editCommitted};
+    }
+
     void PublishChanges()
     {
         if(Cloud==null)return;
-        dirty=IsSaving=true;
-        async Task Save()
-        {
-            var bytes=Encode(db);
-            try{
-                using var timeout=new CancellationTokenSource(TimeSpan.FromMinutes(3));
-                await Cloud.SaveAsync(bytes,timeout.Token).ConfigureAwait(false);
-            }finally{CryptographicOperations.ZeroMemory(bytes);}
-        }
+        dirty=saving=true;
+        Task Save()=>SaveImageAsync(Encode(db),CancellationToken.None);
         try
         {
+            SyncChanged?.Invoke();
             if(WaitForSave!=null)WaitForSave(Save);
             else Task.Run(Save).GetAwaiter().GetResult();
-            dirty=false;
-            SyncError="";
+            Confirmed();
         }
-        catch(Exception e)
+        catch(Exception e){throw RecordFailure(e,editCommitted:true);}
+        finally{saving=false;SyncChanged?.Invoke();}
+    }
+
+    // Never refresh the local book in a background retry. SaveAsync checks the digest,
+    // reuses the exact encrypted attempt and verifies the Drive readback before returning.
+    public async Task<bool> RetryPendingBackupAsync(CancellationToken ct)
+    {
+        if(!gate.TryEnter())return false;
+        try
         {
-            SyncError=SafeCloudMessage(e);
-            throw new CloudException("Save unconfirmed. The edit remains in memory. "+SyncError);
+            if(Cloud==null || !dirty || saving || backupConflict)return false;
+            saving=true;
         }
-        finally{IsSaving=false;SyncChanged?.Invoke();}
+        finally{gate.Exit();}
+        try
+        {
+            SyncChanged?.Invoke();
+            await Task.Run(async ()=>{
+                ct.ThrowIfCancellationRequested();
+                byte[] bytes;
+                lock(gate)bytes=Encode(db);
+                await SaveImageAsync(bytes,ct).ConfigureAwait(false);
+            },ct).ConfigureAwait(false);
+            Confirmed();
+            return true;
+        }
+        catch(Exception e){throw RecordFailure(e);}
+        finally
+        {
+            lock(gate)
+            {
+                saving=false;
+                SyncChanged?.Invoke();
+            }
+        }
     }
     public static string SafeCloudMessage(Exception e)=>e is CloudException ? e.Message :
         e is OperationCanceledException ? "Drive request cancelled or timed out." :
@@ -44,22 +94,23 @@ public sealed partial class Store
         {
             if(Cloud==null || IsSaving)throw new InvalidOperationException();
             if(dirty && !Cloud.Pending){PublishChanges();return;}
-            IsSaving=true;
+            saving=true;
             try{
+                SyncChanged?.Invoke();
                 using var ct=new CancellationTokenSource(TimeSpan.FromMinutes(3));
                 byte[]? data=Task.Run(()=>Cloud.RefreshAsync(ct.Token)).GetAwaiter().GetResult();
                 if(data==null)throw new CloudException("The remote book is unavailable.");
                 try{ReplaceMemory(Decode(data));}
                 finally{CryptographicOperations.ZeroMemory(data);}
             }
-            catch(Exception e){SyncError=SafeCloudMessage(e);throw new CloudException(SyncError,e);}
-            finally{IsSaving=false;}
+            catch(Exception e){throw RecordFailure(e);}
+            finally{saving=false;SyncChanged?.Invoke();}
         }
     }
     void ReplaceMemory(SqliteConnection replacement)
     {
         var old=db;
-        db=replacement;old.Dispose();dirty=false;SyncError="";
+        db=replacement;old.Dispose();Confirmed();
     }
     public void RestoreCloudImage(byte[] data)
     {
@@ -73,8 +124,9 @@ public sealed partial class Store
     {
         lock(gate)
         {
-            if(Cloud==null || Cloud.Pending)throw new InvalidOperationException();
+            if(Cloud==null || Cloud.Pending || IsSaving)throw new InvalidOperationException();
             ReplaceMemory(Decode(data));
+            SyncChanged?.Invoke();
         }
     }
     public void ClearDriveBook(string confirm,string pin)
@@ -102,7 +154,7 @@ public sealed partial class Store
                 var remote=Task.Run(()=>Cloud.RefreshAsync(timeout.Token)).GetAwaiter().GetResult()??throw new CloudException("Drive backup unavailable.");
                 try{
                     if(previous!=ReviewImage(remote)){
-                        SyncError="Drive changed since the last sync. Use Sync now before updating.";
+                        syncError="Drive changed since the last sync. Use Sync now before updating.";
                         throw new CloudException(SyncError);
                     }
                 }finally{CryptographicOperations.ZeroMemory(remote);}

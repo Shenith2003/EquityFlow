@@ -89,4 +89,130 @@ public class MemoryBookTests
         Assert.Empty(restored.Load().Entries);
         Assert.Contains(restored.Audit(),a=>a.Action=="Delete");
     }
+
+    [Fact]
+    public async Task AutomaticRetryIsSingleFlightAndDoesNotBlockLedgerReads()
+    {
+        var drive=new CloudSessionTests.Drive();
+        using var cloud=new CloudSession(drive,Passphrase);
+        await cloud.OpenAsync(CT);
+        using var store=Store.NewDrive(cloud);
+        Assert.False(await store.RetryPendingBackupAsync(CT));
+        var book=store.Load();
+        var observed=new List<(bool Saving,bool Pending)>();
+        store.SyncChanged+=()=>observed.Add((store.IsSaving,store.HasPendingChanges));
+        drive.Offline=true;
+        const decimal amount=1234.000000000001m;
+        var edit=new Entry{Kind=Kind.Deposit,Amount=amount,Date=DateTime.Today,
+            PortfolioId=book.Portfolios.Single().Id,AccountId=book.Accounts.Single().Id};
+        var failure=Assert.Throws<CloudException>(()=>store.Save(edit));
+        Assert.True(failure.EditCommitted);
+        Assert.Equal([(true,true),(false,true)],observed);
+        Assert.False(Assert.Throws<CloudException>(()=>store.Save(edit)).EditCommitted);
+        drive.Offline=false;
+        var started=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var resume=new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        drive.BeforeCreate=()=>{
+            started.TrySetResult();
+            return resume.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        };
+        int count=drive.Creates;
+        var retry=store.RetryPendingBackupAsync(CT);
+        try
+        {
+            await started.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.True(store.IsSaving && store.HasPendingChanges);
+            Assert.False(await store.RetryPendingBackupAsync(CT));
+            Assert.Equal(amount,Assert.Single(store.Load().Entries).Amount);
+            Assert.Throws<CloudException>(()=>store.Set("Language","සිංහල"));
+            Assert.Throws<InvalidOperationException>(()=>store.Synchronize());
+        }
+        finally{resume.TrySetResult();}
+        Assert.True(await retry);
+        Assert.Equal([(true,true),(false,true),(true,true),(false,false)],observed);
+        Assert.False(store.HasPendingChanges || store.IsSaving || store.BackupConflict);
+        Assert.Equal("",store.SyncError);
+        Assert.False(await store.RetryPendingBackupAsync(CT));
+        Assert.Equal(count+1,drive.Creates);
+        using var reopened=new CloudSession(drive,Passphrase);
+        using var restored=Store.FromDrive(reopened,(await reopened.OpenAsync(CT))!);
+        Assert.Equal(amount,Engine.Calculate(restored.Load(),DateTime.Today).Cash);
+    }
+
+    [Fact]
+    public async Task FailedReadbackAndLostReplyStayPendingUntilVerifiedWithoutDuplicateRevision()
+    {
+        var drive=new CloudSessionTests.Drive();
+        using var cloud=new CloudSession(drive,Passphrase);
+        await cloud.OpenAsync(CT);
+        using var store=Store.NewDrive(cloud);
+        var verified=cloud.LastSyncUtc;
+        drive.LoseReply=true;
+        Assert.Throws<CloudException>(()=>store.Set("Currency","LKR"));
+        var count=drive.Creates;
+        drive.LoseReply=false;
+        drive.BadRead=true;
+        var retry=await Assert.ThrowsAsync<CloudException>(()=>store.RetryPendingBackupAsync(CT));
+        Assert.False(retry.EditCommitted);
+        Assert.True(store.HasPendingChanges);
+        Assert.False(store.IsSaving || store.BackupConflict);
+        Assert.Equal(verified,cloud.LastSyncUtc);
+        drive.BadRead=false;
+        Assert.True(await store.RetryPendingBackupAsync(CT));
+        Assert.False(store.HasPendingChanges);
+        Assert.Equal(count,drive.Creates);
+        Assert.Equal("LKR",store.Load().Settings["Currency"]);
+    }
+
+    [Fact]
+    public async Task RetryCanRecoverWhenCancelledBeforeTheFirstUploadAttempt()
+    {
+        var drive=new CloudSessionTests.Drive();
+        using var cloud=new CloudSession(drive,Passphrase);
+        await cloud.OpenAsync(CT);
+        using var store=Store.NewDrive(cloud);
+        store.WaitForSave=_=>throw new OperationCanceledException();
+        Assert.Throws<CloudException>(()=>store.Set("Language","සිංහල"));
+        Assert.True(store.HasPendingChanges);
+        Assert.False(cloud.Pending);
+        using var cancelled=new CancellationTokenSource();
+        cancelled.Cancel();
+        await Assert.ThrowsAsync<CloudException>(()=>store.RetryPendingBackupAsync(cancelled.Token));
+        Assert.True(store.HasPendingChanges);
+        Assert.False(store.IsSaving);
+        Assert.True(await store.RetryPendingBackupAsync(CT));
+        Assert.False(store.HasPendingChanges);
+        using var reopened=new CloudSession(drive,Passphrase);
+        using var restored=Store.FromDrive(reopened,(await reopened.OpenAsync(CT))!);
+        Assert.Equal("සිංහල",restored.Load().Settings["Language"]);
+    }
+
+    [Fact]
+    public async Task ConflictingDevicePausesRetryAndPreservesLocalEditUntilExplicitResolution()
+    {
+        var drive=new CloudSessionTests.Drive();
+        using var cloud=new CloudSession(drive,Passphrase);
+        await cloud.OpenAsync(CT);
+        using var store=Store.NewDrive(cloud);
+        using var other=new CloudSession(drive,Passphrase);
+        using var remote=Store.FromDrive(other,(await other.OpenAsync(CT))!);
+        drive.Offline=true;
+        Assert.Throws<CloudException>(()=>store.Set("Language","සිංහල"));
+        drive.Offline=false;
+        remote.Set("Language","English");
+        int count=drive.Creates;
+        var error=await Assert.ThrowsAsync<CloudException>(()=>store.RetryPendingBackupAsync(CT));
+        Assert.IsType<CloudConflictException>(error.InnerException);
+        Assert.True(store.BackupConflict && store.HasPendingChanges);
+        Assert.False(await store.RetryPendingBackupAsync(CT));
+        Assert.IsType<CloudConflictException>(Assert.Throws<CloudException>(store.Synchronize).InnerException);
+        Assert.Equal("සිංහල",store.Load().Settings["Language"]);
+        Assert.Equal(count,drive.Creates);
+        var current=Assert.Single(await cloud.HistoryAsync(CT),x=>x.IsHead);
+        var bytes=await cloud.ResolveAsync(current.Id,[current.Id],CT);
+        try{store.AcceptResolution(bytes);}
+        finally{CryptographicOperations.ZeroMemory(bytes);}
+        Assert.False(store.BackupConflict || store.HasPendingChanges);
+        Assert.Equal("English",store.Load().Settings["Language"]);
+    }
 }

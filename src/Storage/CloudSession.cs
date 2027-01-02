@@ -14,7 +14,12 @@ public interface ICloudRemote
     Task DeleteAsync(string id, CancellationToken ct);
 }
 
-public class CloudException(string message, Exception? inner = null) : Exception(message, inner);
+public class CloudException(string message, Exception? inner = null) : Exception(message, inner)
+{
+    // A submitted edit already changed the in-memory ledger. Retry the backup,
+    // not the original financial operation.
+    public bool EditCommitted {get;init;}
+}
 
 public sealed class CloudConflictException() : CloudException(
     "The Drive history changed on another device. Review the current revisions before continuing.");

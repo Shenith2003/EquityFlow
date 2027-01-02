@@ -13,11 +13,13 @@ public sealed partial class Store
     public CloudSession? Cloud {get;}
     public bool IsCloud=>Cloud!=null;
     public bool HasPendingChanges=>dirty || Cloud?.Pending==true;
-    public bool IsSaving {get;private set;}
-    public string SyncError {get;private set;}="";
+    public bool IsSaving => saving;
+    public bool BackupConflict => backupConflict;
+    public string SyncError => syncError;
     public Action<Func<Task>>? WaitForSave {get;set;}
     public event Action? SyncChanged;
-    bool dirty;
+    volatile bool dirty, saving, backupConflict;
+    volatile string syncError="";
     static string Profile=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"EquityFlow");
     public static bool HasLocalProfile=>File.Exists(Path.Combine(Profile,"equityflow.db")) || File.Exists(Path.Combine(Profile,"location.dat"));
 
