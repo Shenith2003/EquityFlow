@@ -1,10 +1,14 @@
 # Using EquityFlow
 
-**Windows x64 · 1.3.0** &nbsp; [Google sign-in and recovery](https://github.com/Shenith2003/EquityFlow/blob/main/docs/GoogleSetup.md) · [Installation](https://github.com/Shenith2003/EquityFlow/blob/main/docs/Installation.md)
+**Windows x64 · 1.4.0** &nbsp; [Google sign-in and recovery](https://github.com/Shenith2003/EquityFlow/blob/main/docs/GoogleSetup.md) · [Installation](https://github.com/Shenith2003/EquityFlow/blob/main/docs/Installation.md)
 
 ## සිංහලෙන් ආරම්භ කරමු
 
-GitHub එකෙන් බාගත් නිල installer එක භාවිත කළා නම් පළමු තිරයේ **Sign in with Google** තෝරා බ්‍රවුසරයෙන් ඔබේ ගිණුමට පිවිසෙන්න. Google Cloud project එකක් හෝ JSON ගොනුවක් අවශ්‍ය නැහැ. ඔබේ කළඹ සංකේතනය කිරීමට වෙනම මුරවැකියක් යොදන්න. එය නැති වුවහොත් දත්ත නැවත ලබාගත නොහැක. අන්තර්ජාලය නැතිව වැඩ කිරීමට **Use local mode on this PC** තෝරන්න. පසුව **Settings → Cloud & account → Migrate this book** මගින් දත්ත රැගෙන යා හැකියි. **Pending** පෙන්වන විට වැඩසටහන වසා නොදමා **Sync now** යොදන්න.
+GitHub එකෙන් බාගත් නිල installer එක භාවිත කළා නම් පළමු තිරයේ **Sign in with Google** තෝරා බ්‍රවුසරයෙන් ඔබේ ගිණුමට පිවිසෙන්න. Google Cloud project එකක් හෝ JSON ගොනුවක් අවශ්‍ය නැහැ. ඔබේ කළඹ සංකේතනය කිරීමට වෙනම මුරවැකියක් යොදන්න. එය නැති වුවහොත් දත්ත නැවත ලබාගත නොහැක. අන්තර්ජාලය නැතිව වැඩ කිරීමට **Use local mode on this PC** තෝරන්න. පසුව **Settings → Cloud & account → Migrate this book** මගින් දත්ත රැගෙන යා හැකියි. **Backup unconfirmed** පෙන්වන විට වැඩසටහන වසා නොදමා **Sync now** යොදන්න.
+
+**Drive උපස්ථය** සුරකින සෑම වෙනසක් සමඟම ස්වයංක්‍රීයව යාවත්කාලීන වෙනවා. Drive තහවුරු කළ වේලාව බලන්න. සබඳතාව නැති වුණොත් **Keep open** තෝරන්න. යෙදුම නැවත උත්සාහ කරනවා. **Back up & close** තෝරාගත්තොත් උපස්ථය තහවුරු වුණාට පසුව යෙදුම වහනවා. විදුලිය විසන්ධි වුණොත් මතකයේ විතරක් තිබුණු වෙනස නැති විය හැකියි. නැවත විවෘත කරන විට අනතුරු ඇඟවීමක් ලැබුණොත් ගනුදෙනුව නැවත ඇතුළත් කිරීමට පෙර උපස්ථ ඉතිහාසය බලන්න.
+
+**Windows Hello** භාවිතයට Windows 11 හි **Settings → Accounts → Sign-in options** සකසන්න. EquityFlow හි **Settings → App lock** හරහා යෙදුමටත්, **Settings → Cloud & account → Enable Windows Hello for Drive** හරහා කළඹටත් වෙන වෙනම සක්‍රිය කරන්න. දෙවැනි විකල්පය ඔබේ Windows ගිණුම යටතේ මුරවැකියේ ආරක්ෂිත පිටපතක් මේ පරිගණකයේ තබනවා. මුල් මුරවැකිය වෙනම සුරකින්න. Google ගිණුමට පිවිසීම සඳහා **Google passkey help** බලන්න.
 
 **F11** මගින් පූර්ණ තිරය ලබාගන්න. පෙර ප්‍රමාණයට යාමට **Esc** හෝ **F11** ඔබන්න. වාර්තා සෙවීමට, වෙනස් කිරීමට හෝ මැකීමට **Ctrl M** භාවිත කරන්න. සියලුම කළඹ හිස් කිරීමට පෙර **Settings** තුළින් උපස්ථයක් තහවුරු කළ යුතුයි.
 
@@ -24,6 +28,18 @@ GitHub එකෙන් බාගත් නිල installer එක භාවි�
 3. Confirm the email address and use an independent passphrase of at least 12 characters. Keep a recovery copy of the passphrase. There is no reset service.
 4. For a new user, create an empty book. To move existing data, open the original local book first and choose **Settings → Cloud & account → Migrate this book**. Review the account, dates, balances and checksum before authorizing upload. An existing Drive book cannot be replaced through migration. The original local book remains independent.
 5. **Backup & restore → Review versions** lists the current Drive book and up to 12 prior versions. Export a selected encrypted archive to a new `.efcloud` file or preview a restore. Use the same account and passphrase to open the book on another PC. Local PINs, API keys and linked documents stay on the original device.
+
+### Automatic Drive backup
+
+Each saved edit is encrypted and checked against Drive. Check **Drive verified** and its time. Text still in an open form has not been saved. After a connection failure, choose **Keep open** to retry automatically. Further changes wait for confirmation. **Back up & close** closes the app only after a successful check. **Close without backup** may lose the edit. A restart warning can flag an interrupted save, but cannot recover changes held only in memory. Review the book before entering a transaction again.
+
+### Quick unlock on Windows 11
+
+Set up Windows Hello in Windows **Settings → Accounts → Sign-in options**. In EquityFlow, enable the options you want.
+
+- **Settings → App lock** lets Windows verify you at startup or after **Ctrl L**. Set or confirm your app PIN first. Keep it as a fallback.
+- **Settings → Cloud & account → Enable Windows Hello for Drive** asks for your existing Drive passphrase and Windows verification. A Windows-protected copy of the passphrase stays on this PC for that account and client. Use only a private Windows profile. Select **Turn off Windows Hello for Drive** to remove the copy. Keep your original passphrase separately.
+- **Google passkey help** explains how to use a passkey in the browser when Google offers one. Manage it in your [Google Account](https://myaccount.google.com/signinoptions/passkeys). Windows Hello quick unlock still requires a valid Google session for Drive.
 
 ## Updates, display and record management
 

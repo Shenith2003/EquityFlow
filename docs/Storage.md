@@ -13,6 +13,8 @@ The default folder is `%LOCALAPPDATA%\EquityFlow`. **Backup & restore** shows th
 
 ## PIN and idle lock
 
+On Windows 11 you can opt into [Windows Hello](GoogleSetup.md#windows-hello-and-google-passkeys). App unlock stores an enrollment marker tied to the current PIN verifier. Drive quick unlock separately stores a DPAPI-protected copy of the passphrase for one account and desktop client. These settings stay in your Windows profile and are excluded from exports and backups.
+
 Open **App lock** to set a PIN or password of at least four characters. A longer password is preferable. Choose the inactivity interval. Use **Ctrl+L** to lock immediately. The PIN prompt also appears at startup. Editing or disabling a PIN requires the current PIN. A PIN verifier uses PBKDF2-SHA256, a random 16-byte salt, 600,000 iterations and Windows user protection.
 
 The lock conceals the WPF window and its open forms while waiting for unlock. A native Windows picker, printer window or another program may still be visible. Use **Win+L** when leaving the machine. Anyone with access to the same Windows account can use its DPAPI credentials. The PIN is a screen lock, and data protection depends on the Windows profile. Protect that account and the disk.

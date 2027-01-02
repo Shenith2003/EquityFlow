@@ -34,6 +34,10 @@
 
 ## Inside the app
 
+**Automatic Drive backup** starts when you save a change. Wait for **Drive verified** and its timestamp. If you lose your connection, keep the app open. It retries in the background. Closing with an unconfirmed edit shows a warning and offers **Back up & close**. [Recovery and conflict handling](docs/GoogleSetup.md#daily-use-and-recovery)
+
+**Windows Hello** on Windows 11 can unlock the app and your encrypted Drive book independently. Enable each option under **Settings**. Your Google account can also use a passkey through the browser. [Set up quick unlock and Google passkeys](docs/GoogleSetup.md#windows-hello-and-google-passkeys)
+
 | Review a statement in Sinhala | Explore a sale before posting |
 |:---:|:---:|
 | [![Sinhala import and export screen](docs/images/import-sinhala.png)](docs/images/import-sinhala.png) | [![Profit target calculator with a hypothetical holding](docs/images/calculators.png)](docs/images/calculators.png) |
@@ -53,7 +57,7 @@
 | | Local mode | Google Drive |
 | --- | --- | --- |
 | Active book | Encrypted per-user SQLite | In-memory SQLite with encrypted revisions in your Drive |
-| Offline editing | Available | A save needs remote confirmation. Retry pending changes before closing. |
+| Offline editing | Available | One unconfirmed edit can wait in memory. Keep the app open while it retries. |
 | Recovery | Password-protected portable backups | Review previous revisions or export an encrypted archive. Preserve your passphrase. |
 | Getting help | [Local recovery](docs/Storage.md) | [Migration, conflicts and recovery](docs/GoogleSetup.md) |
 
